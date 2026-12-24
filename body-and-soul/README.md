@@ -1,0 +1,26 @@
+# Body and Soul
+
+A co-op haunted house game for two phones, or one person practising both parts. One player is the body and one is the soul, on a tether. Only the soul can see the ghost.
+
+- A new house every game, three random rituals out of ten, then one of two last rituals in the crypt.
+- Practice on one phone works without Firebase.
+
+## Files
+
+- `js/engine.js`: all the rules, with no screen code. `Rules.run(game, command)` returns the new game and a list of frames, the things that happened. Chance comes from a number stored in the game, so both phones see the same thing.
+- `js/board.js`: draws the board and acts out frames.
+- `js/app.js`: rooms, syncing and screens.
+- `js/sound.js`: every sound, made on the spot.
+- `img/`: made by `node tools/art.js /tmp/art.json && python3 tools/shoot.py /tmp/art.json`. If you move furniture in `engine.js`, move it in `tools/art.js` too.
+
+Numbers to tune (sight, tether, actions, ghost die, nerve) are at the top of `js/engine.js`.
+
+## Data
+
+Everything is under `bodysoul/rooms/` in Firebase. The permissions are the `"bodysoul"` block in `../firebase-rules.json`.
+
+## Tests
+
+- `node tests/bot.js`: a simple bot finishes every ritual in many houses. Takes a few minutes. It's good at rituals and bad at ghosts.
+- `python3 tests/play.py`: one phone, then two, with a fake Firebase. Needs playwright and Chrome.
+- `node tests/permissions.js`: the Firebase permissions.

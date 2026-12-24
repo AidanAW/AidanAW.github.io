@@ -1,0 +1,69 @@
+// A simple player that knows everything. It proves each ritual can be finished, and gives a rough idea of difficulty.
+const R = require('../js/engine.js');
+function play(opts, how = {}) {
+  let G = R.start(opts), log = [], idle = 0; const cmds = [], first = JSON.parse(JSON.stringify(G)); const n0 = how.max || 150;
+  const go = cmd => { const x = R.run(G, cmd); if (x.no) { log.push('NO ' + JSON.stringify(cmd) + ' ' + x.no); return false; } if (how.tame) { const g = x.G; g.nerve = 99; if (g.over === 'lost') g.over = null; } check(x); G = x.G; cmds.push(cmd); return true; };
+  const check = x => { for (const f of [...x.frames, x]) { const g = f.G; if (R.tether(g.body, g.soul) > R.TETHER) throw Error('tether ' + JSON.stringify(cmdOf)); if (g.actions < 0 || g.matches < 0 || g.blobs < 0) throw Error('negative'); if (!R.isOpen(g, g.body) || R.isFurn(g, g.body)) throw Error('body in wall'); if (!R.isOpen(g, g.ghost) || R.isFurn(g, g.ghost)) throw Error('ghost in wall'); for (const i in g.items) if (g.items[i] && !R.ITEMS[i]) throw Error('item'); for (const i in g.items) { const p = g.items[i]; if (R.tileAt(g, p) && (!R.isOpen(g, p) || R.isFurn(g, p))) throw Error(i + ' is stuck in ' + p); } } };
+  let cmdOf = null;
+  const at = (w, ts) => ts.some(t => R.same(G[w], t));
+  // move towards the nearest of some squares; true if it did something
+  function toward(who, ts) {
+    if (at(who, ts)) return false; let best = null;
+    for (const t of ts) { const p = R.plan(G, who, t); if (p.no || p.none) continue; if (!best || p.cost < best.cost) best = p; } if (!best) return false;
+    if (!best.bad) return go({ c: 'move', who, to: best.to });
+    if (who === 'soul' && G.actions && G.hold.soul !== 'shadow') { let b = null; for (const t of near(best.to)) { const p = R.plan(G, 'body', t); if (!p.no && !p.none && (!b || p.cost < b.cost)) b = p; } const q = b && b.path.length && !R.same(G.body, b.to) ? (b.bad ? R.reach(G, 'body', b.path) : b.to) : null; if (q && !R.same(q, G.body) && go({ c: 'move', who: 'body', to: q })) return true; }
+    const far = R.reach(G, who, best.path); if (far) return go({ c: 'move', who, to: far });
+    if (who === 'soul' && G.actions && G.hold.soul === 'shadow') { const t = best.path[Math.min(4, best.path.length - 1)], p = R.plan(G, 'body', t), q = p.no || p.none ? null : p.bad ? R.reach(G, 'body', p.path) : t; return q ? go({ c: 'move', who: 'body', to: q }) : false; }
+    if (who === 'soul' && G.actions) { let b = null; const open = near(best.to); for (const t of open) { const p = R.plan(G, 'body', t); if (!p.no && !p.none && (!b || p.cost < b.cost)) b = p; } if (b) { const q = b.bad ? R.reach(G, 'body', b.path) : b.to; if (q) return go({ c: 'move', who: 'body', to: q }); } }
+    return false;
+  }
+  const near = p => { const w = R.drift(G, p).dist; return Object.keys(w).filter(s => w[s] <= 3).map(R.unk).filter(q => R.isOpen(G, q) && !R.isFurn(G, q)); };
+  const room = n => { const id = R.find(G, n); if (!G.known.includes(id)) return null; return [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => R.sq(G.T[id], i)).filter(q => !R.isFurn(G, q)); };
+  function explore() { const w = R.walk(G, G.body).dist, d = R.doors(G).filter(d => R.k(d.at) in w).sort((a, b) => w[R.k(a.at)] - w[R.k(b.at)])[0]; if (!d) return false; const p = R.plan(G, 'body', d.at, d); if (!p.bad) return go({ c: 'move', who: 'body', to: d.at, door: d.to }); const q = p.path.length && R.reach(G, 'body', p.path); return q ? go({ c: 'move', who: 'body', to: q }) : false; }
+  const inn = (who, n) => { const s = room(n); return s ? toward(who, s) : explore(); };
+  const next = (who, n, thing) => { const id = R.find(G, n); if (!G.known.includes(id)) return explore(); const f = R.ROOMS[n].things[thing].map(i => R.sq(G.T[id], i)); return toward(who, room(n).filter(q => f.some(t => Math.max(Math.abs(t[0] - q[0]), Math.abs(t[1] - q[1])) <= 1))); };
+  const act = (who, a, m = {}) => { const o = R.options(G, who).find(o => o.a === a && (!m.k || o.k === m.k)); if (!o) return null; if (o.why) { if (/match/.test(o.why)) return fetch(o.matches); if (/ecto/.test(o.why)) return slime(); return false; } return go(Object.assign({ c: 'do', who, a, k: o.k, r: o.r, id: o.id }, m)); };
+  const fetch = need => { if (G.boxes.length) { const b = G.boxes.filter(p => R.tileAt(G, p)); if (b.length && toward('body', b)) return true; } if (need <= 3 && G.matches < 3) { if (act('body', 'stove')) return true; return next('body', 'Kitchen', 'stove'); } return explore(); };
+  const slime = () => G.trail.length ? toward('soul', G.trail) : false;
+  const carry = (who, item, to) => { if (G.hold[who] !== item) { if (G.hold[who]) return act(who, 'drop'); const p = G.items[item]; if (!p) return false; if (!R.tileAt(G, p)) return explore(); if (R.same(G[who], p)) return act(who, 'pick', { id: item }); return toward(who, [p]); } const s = room(to); if (!s) return explore(); return at(who, s) ? act(who, 'drop') : toward(who, s); };
+  const use = who => act(who, 'use');
+  const todo = {
+    mirror: r => r.s === 0 ? carry('body', 'mirror', 'Chapel') : use('soul') ?? toward('soul', [G.items.mirror]),
+    song: r => r.s === 0 ? !room('Nursery') ? explore() : carry('soul', 'tune', 'Nursery') : use('body') ?? next('body', 'Nursery', 'box'),
+    seance: r => r.s === 0 ? use('body') ?? next('body', 'Parlour', 'piano') : r.s === 1 ? (!room('Parlour') ? explore() : R.roomOf(G, G.soul)?.n === 'Parlour' && R.touching(G, G.soul).length ? act('soul', 'rattle') : toward('soul', [R.sq(G.T[R.find(G, 'Parlour')], 4)])) : inn('body', 'Parlour'),
+    letters: r => use('body') ?? (G.hold.body === 'letters' ? next('body', 'Kitchen', 'stove') : carry('body', 'letters', 'Kitchen')),
+    shadow: () => !room('Nursery') || !R.tileAt(G, G.items.shadow || G.soul) ? explore() : carry('soul', 'shadow', 'Nursery'),
+    stars: r => r.s === 0 ? use('body') ?? next('body', 'Observatory', 'telescope') : use('soul') ?? (room(r.d.to) ? toward('soul', [R.sq(G.T[R.find(G, r.d.to)], 4)]) : explore()),
+    book: r => r.s === 0 ? use('soul') ?? next('soul', 'Chapel', 'altar') : act('body', 'use', { arg: r.d.want }) ?? next('body', 'Library', 'shelf'),
+    dinner: () => { const s = room('Dining room'); if (!s) return explore(); const w = R.walk(G, G.ghost).dist, far = s.slice().sort((a, b) => (w[R.k(b)] ?? 0) - (w[R.k(a)] ?? 0)); if (toward('body', [far[0]]) || toward('soul', [far[0], far[1]])) return true; const d = w[R.k(G.body)] ?? 99, door = far[far.length - 1]; if (!G.lure && d < 14 && R.throwable(G).includes(R.k(door))) return act('body', 'throw', { at: door }); return false; },
+    lights: r => use('body') ?? inn('body', r.d.rooms.find(n => !r.d.lit.includes(n))),
+    whispers: r => { const s = r.d.at.filter(p => R.tileAt(G, p)); return s.length ? toward('soul', s) : explore(); },
+    rest: r => r.s === 0 ? carry('body', 'bones', 'Crypt') : inn('body', 'Crypt') || toward('soul', [G.body]) || (r.s >= 2 ? use('body') : false),
+    home: r => r.s === 0 ? use('body') ?? toward('body', room('Crypt').filter(p => !G.glow.some(g => R.same(g, p)))) : inn('body', 'Crypt') || toward('soul', [G.body]),
+  };
+  // how likely the ghost is to catch someone if the turn ended now
+  const risk = g => { if (g.turn === 1) return 0; const w = R.walk(g, g.ghost).dist, d = R.LEVELS[g.level].die, B = w[R.k(g.body)] ?? 99, S = w[R.k(g.soul)] ?? 99, L = g.lure ? w[R.k(g.lure.at)] ?? 99 : 99; return d.filter(n => n >= S || (L < B ? false : n >= B)).length / 6 + (L < B ? 0 : Math.max(0, 9 - B) / 100); };
+  const flee = () => { if (!how.flee || risk(G) === 0) return; let best = [risk(G), null]; const tries = [];
+    for (const s of Object.keys(R.walk(G, G.body, G.actions).dist)) tries.push([{ c: 'move', who: 'body', to: R.unk(s) }]);
+    if (G.matches >= 2) for (const s of R.throwable(G)) tries.push([{ c: 'do', who: 'body', a: 'throw', at: R.unk(s) }]);
+    if (R.roomAtDoor(G, G.body)) tries.push([{ c: 'do', who: 'body', a: 'exorcise' }]); if (G.blobs >= 3) tries.push([{ c: 'do', who: 'soul', a: 'pull' }]);
+    for (const t of tries) { let g = G; for (const c of t) { const x = R.run(g, c); g = x.no ? null : x.G; if (!g) break; } if (g && g.nerve === G.nerve) { const v = risk(g); if (v < best[0] - .001) best = [v, t]; } }
+    if (best[1]) best[1].forEach(go); const w = R.walk(G, G.ghost).dist; if ((w[R.k(G.soul)] ?? 99) < 8 && G.actions) { const v = Object.entries(R.drift(G, G.soul).dist).filter(([s, d]) => d <= G.actions && !R.isOpen(G, R.unk(s))).sort((a, b) => a[1] - b[1])[0]; if (v) go({ c: 'move', who: 'soul', to: R.unk(v[0]) }); } };
+  while (!G.over && G.turn < n0) {
+    let moved = true, guard = 0; const keep = how.flee && G.turn > 1 && (R.walk(G, G.ghost).dist[R.k(G.body)] ?? 99) < 12 ? how.flee : 0;
+    while (!G.over && moved && G.actions > keep && guard++ < 40) { moved = false; for (const r of R.live(G)) { const x = todo[r.id](r); if (x) { moved = true; break; } } }
+    // stuck behind the ghost or out of things to do: wander off, and pick up matches if there are any
+    if (!G.over && G.actions === R.ACTIONS && !R.live(G).some(r => (r.id === 'dinner' || r.id === 'seance') && r.s)) { idle++; const b = G.boxes.filter(p => R.tileAt(G, p)); if (!(b.length && toward('body', b))) { const w = R.walk(G, G.body, 7).dist, a = Object.keys(w); toward('body', [R.unk(a[(G.turn * 7919 + idle) % a.length])]); } }
+    if (G.over) break; if (!((G.last && G.last.id === 'home' && G.last.s === 2) || G.rituals.some(r => r.id === 'dinner' && r.s === 1 && !r.done) || (G.last && G.last.id === 'rest' && G.last.s >= 1))) flee(); if (!go({ c: 'end' })) break;
+  }
+  return { G, log, cmds, first };
+}
+module.exports = play;
+// a game the bot wins without help, for tests/play.py
+if (require.main === module && process.argv[2] === 'tape') { for (let s = 0; ; s++) { const x = play({ seed: s, level: 'gentle', rituals: ['letters', 'whispers', 'book'], last: 'home' }, { flee: 3, max: 60 }); if (x.G.over === 'won') { x.first.host = 'body'; console.log(JSON.stringify({ start: x.first, cmds: x.cmds })); process.exit(0); } if (s > 400) process.exit(1); } }
+if (require.main === module) {
+  let bad = 0; const ids = Object.keys(R.RITUALS);
+  for (const last of Object.keys(R.LAST)) for (const id of ids) { let won = 0, turns = 0, n = 20, sample = ''; for (let s = 0; s < n; s++) { const o = { seed: s * 7 + 1, rituals: [id], last }; let { G, log } = play(o, { tame: 1, max: 60 }); if (G.over !== 'won') ({ G, log } = play(o, { tame: 1, flee: 3, max: 120 })); if (G.over === 'won') { won++; turns += G.turn; } else sample = `seed ${s * 7 + 1} step ${(G.last || G.rituals[0]).s} ` + log.slice(-2).join(' | '); } if (won < n) bad++; console.log(won === n ? 'ok  ' : 'FAIL', id, '+', last, won + '/' + n, (turns / won).toFixed(1), 'turns', sample); }
+  for (const level of Object.keys(R.LEVELS)) { const t = [], c = []; for (let s = 0; s < 60; s++) { const { G } = play({ seed: s + 9000, level }, { tame: 1, max: 60 }); if (G.over === 'won') { t.push(G.turn); c.push(G.caught); } } const m = a => a.sort((x, y) => x - y)[a.length >> 1]; console.log(level, 'ignoring the ghost: finished', t.length + '/60', 'typically', m(t), 'turns, caught', m(c), 'times, nerve', R.LEVELS[level].nerve); }
+  process.exit(bad ? 1 : 0);
+}
