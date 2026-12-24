@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Games cupboard</title>
+<meta name="description" content="Party and co-op games to play together on your phones.">
+<meta name="theme-color" content="#2b3a33">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
+<style>
+@font-face{font-family:"IM Fell English";src:url(fonts/im-fell-english-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Alegreya Sans";font-weight:400;src:url(fonts/alegreya-sans-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Alegreya Sans";font-weight:700;src:url(fonts/alegreya-sans-latin-700-normal.woff2) format("woff2");font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#2b3a33;color:#f0e9d8;font:18px/1.4 "Alegreya Sans","Gill Sans",system-ui,sans-serif}
+main{max-width:620px;margin:0 auto;padding:36px 18px 40px}
+h1{font:400 clamp(42px,13vw,64px)/.95 "IM Fell English",Georgia,serif;margin:0 0 10px}
+.intro{margin:0 0 26px;color:#cdd3c4}
+/* Boxes stacked in a cupboard: each game is a lid seen from the front. */
+ul{list-style:none;margin:0;padding:0 0 12px;border-bottom:12px solid #6b4a2f;box-shadow:0 14px 18px -8px #0007}
+li+li{margin-top:5px}
+a{display:block;padding:16px 18px 15px;color:var(--fg);background:var(--bg);text-decoration:none;border-radius:3px;box-shadow:0 2px 0 #0004,inset 0 1px 0 #fff3}
+a:active{transform:translateY(1px)}
+a:focus-visible{outline:3px solid #f2c14e;outline-offset:2px}
+.name{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font:400 27px/1.1 "IM Fell English",Georgia,serif}
+.name small{font:700 15px/1 "Alegreya Sans",system-ui,sans-serif;white-space:nowrap}
+p.what{margin:5px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Games cupboard</h1>
+<p class="intro">Pick a game. One of you starts a room and shares the code.</p>
+<!-- To add a game: copy one <li>, change the link, colours and words. Links with their own repo work the same way. -->
+<ul>
+<li><a href="/chapter-and-worse/" style="--bg:#24427f;--fg:#f6eedb"><span class="name">Chapter and Worse <small>2–8 players</small></span><p class="what">Forge the ending of a real Bible verse.</p></a></li>
+<li><a href="/stanza-and-deliver/" style="--bg:#7d1d29;--fg:#fbeadb"><span class="name">Stanza and Deliver <small>2–8 players</small></span><p class="what">Forge the next two lines of a real poem.</p></a></li>
+<li><a href="/hoodwinked/" style="--bg:#e3b23c;--fg:#2a2010"><span class="name">Hoodwink <small>2–8 players</small></span><p class="what">Invent answers to strange but true facts.</p></a></li>
+<li><a href="/sketchy/" style="--bg:#efe7d4;--fg:#26231d"><span class="name">Sketchy <small>Group game</small></span><p class="what">Everyone draws the same scene. One of you is wrong, and doesn't know it.</p></a></li>
+<li><a href="/down-to-the-letter/" style="--bg:#3f6b5c;--fg:#f3f0e0"><span class="name">Down to the Letter <small>2 players</small></span><p class="what">Give clues on a typewriter that's wearing out.</p></a></li>
+</ul>
+</main>
+</body>
+</html>

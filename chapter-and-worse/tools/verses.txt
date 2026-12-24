@@ -1,0 +1,521 @@
+# The verse bank. Edit this, then run: python3 tools/build_verses.py path/to/kjv-json   (see README)
+# Header: id | reference (King James Version). S = who is speaking or what is going on, shown while writing (optional).
+# P = the start of the verse. T = how it really goes on. F = the house's fakes (three each). N = note at the reveal (optional).
+
+bears | 2 Kings 2:24
+S: Some children have just called the prophet Elisha "thou bald head".
+P: And he turned back, and looked on them, and cursed them in the name of the LORD.
+T: And there came forth two she bears out of the wood, and tare forty and two children of them.
+F: And their hair fell from their heads, every one, and they were bald until the evening.
+F: And he went on his way, and bought a hat in Samaria for eleven shekels.
+F: And the children waxed exceeding old in that hour, and their beards were unto their knees.
+
+neighbour | Proverbs 27:14
+P: He that blesseth his friend with a loud voice, rising early in the morning,
+T: it shall be counted a curse to him.
+F: shall eat his bread alone, and that quietly.
+F: is as a cock that hath no wisdom, neither hath he many friends.
+F: the same shall be struck with a sandal before the third hour.
+
+snout | Proverbs 11:22
+P: As a jewel of gold in a swine's snout,
+T: so is a fair woman which is without discretion.
+F: so is a crown upon the head of a man that cannot count.
+F: so is good counsel in the ear of thy brother in law.
+F: so are fine garments upon him that eateth with both hands.
+
+ears | Proverbs 26:17
+P: He that passeth by, and meddleth with strife belonging not to him,
+T: is like one that taketh a dog by the ears.
+F: shall depart with fewer teeth than he brought.
+F: is as he that putteth his foot in another man's pottage.
+F: shall be smitten by both, and thanked by neither.
+
+nose | Proverbs 30:33
+P: Surely the churning of milk bringeth forth butter,
+T: and the wringing of the nose bringeth forth blood.
+F: and the churning of the tongue bringeth forth thy mother in law.
+F: but he that churneth in anger shall have cheese.
+F: and the vexing of a goat bringeth forth sorrow.
+
+visits | Proverbs 25:17
+P: Withdraw thy foot from thy neighbour's house;
+T: lest he be weary of thee, and so hate thee.
+F: for he hath seen thy lamp, and hath hidden behind the door.
+F: when the wine is finished, thy welcome is finished also.
+F: neither ask what he hath in the oven.
+
+lion | Proverbs 22:13
+P: The slothful man saith,
+T: There is a lion without, I shall be slain in the streets.
+F: To morrow is also a day, and the day after it is longer.
+F: Bring the field unto me, and I will consider it.
+F: I have a pain in my foot, and in the other foot likewise.
+N: The same excuse turns up again in Proverbs 26:13.
+
+hinges | Proverbs 26:14
+P: As the door turneth upon his hinges,
+T: so doth the slothful upon his bed.
+F: so doth a woman's mind when the fishmonger calleth.
+F: so groaneth a man of forty years when he riseth from his seat.
+F: so swingeth the opinion of kings.
+
+vomit | Proverbs 26:11
+P: As a dog returneth to his vomit,
+T: so a fool returneth to his folly.
+F: so a guest returneth to the wine.
+F: so goeth a brother back to borrow again.
+F: so doth the singer return unto the chorus.
+
+vinegar | Proverbs 25:20
+P: As he that taketh away a garment in cold weather, and as vinegar upon nitre,
+T: so is he that singeth songs to an heavy heart.
+F: so is a cheerful man before the sun is up.
+F: so is he that explaineth his own jest.
+F: so is the aunt that asketh when thou wilt marry.
+
+bosom | Proverbs 19:24
+P: A slothful man hideth his hand in his bosom,
+T: and will not so much as bring it to his mouth again.
+F: and when it is asked of him, he saith, It is sleeping.
+F: and his wife must scratch his nose for him.
+F: that none may put a spade therein.
+
+flies | Ecclesiastes 10:1
+P: Dead flies cause the ointment of the apothecary
+T: to send forth a stinking savour.
+F: to be sold at half the price.
+F: to work better than before, but tell it not in the market.
+F: to be chewed, which it ought not to be.
+
+feast | Ecclesiastes 10:19
+P: A feast is made for laughter, and wine maketh merry:
+T: but money answereth all things.
+F: but who shall wash the bowls?
+F: but the morning cometh, and it cometh loudly.
+F: and the uncle that danceth shall fall into the figs.
+
+books | Ecclesiastes 12:12
+P: And further, by these, my son, be admonished:
+T: of making many books there is no end; and much study is a weariness of the flesh.
+F: thou shalt not lend a book, for it returneth not, neither doth the borrower.
+F: he that knoweth all things is seldom asked to supper.
+F: wear a hat in the summer, and trust no man that selleth from a boat.
+
+ass | Numbers 22:28
+S: Balaam has been beating his donkey, which can see an angel that he can't.
+P: And the LORD opened the mouth of the ass, and she said unto Balaam,
+T: What have I done unto thee, that thou hast smitten me these three times?
+F: Thou art heavier than thou wast in Moab, and I have said nothing until now.
+F: Get thee down, and I will ride upon thee, and we shall see how thou likest it.
+F: There is an angel before us, thou fool, and he hath a very great sword.
+N: Balaam isn't at all surprised that she can talk. He argues back.
+
+threat | Numbers 22:29
+S: Balaam's donkey has just spoken to him for the first time.
+P: And Balaam said unto the ass,
+T: Because thou hast mocked me: I would there were a sword in mine hand, for now would I kill thee.
+F: How long hast thou been able to speak, and what hast thou told my wife?
+F: Speak softly, for the princes of Moab are behind us, and I am ashamed.
+F: Thou hast the voice of my mother, and I like it not.
+
+nostrils | Numbers 11:20
+S: The Israelites have complained that they want meat. God says they'll eat it not for one day, or two, or twenty...
+P: But even a whole month,
+T: until it come out at your nostrils, and it be loathsome unto you.
+F: and ye shall cry unto me for a turnip, and I will not hear.
+F: morning and evening, until your sandals smell of quails.
+F: until your bellies go before you into the tent, and ye follow after.
+
+eglon | Judges 3:17
+P: And he brought the present unto Eglon king of Moab:
+T: and Eglon was a very fat man.
+F: and it was a goat, and Eglon had already a goat.
+F: and Eglon said, It is not what I asked for, but set it with the others.
+F: and Eglon shook it, and hearkened, to know what was within.
+N: The present is a trick. The next few verses explain at length why his size matters.
+
+parlour | Judges 3:24
+S: The king of Moab has just been assassinated in his private room. The killer has slipped away.
+P: His servants came; and when they saw that, behold, the doors of the parlour were locked, they said,
+T: Surely he covereth his feet in his summer chamber.
+F: He hath found the honey, and will not be disturbed until even.
+F: Let us wait, for the last man that knocked was fed to the crocodile.
+F: It is well, for he snoreth not, and we shall have peace.
+N: "Covering his feet" is a polite way of saying he's on the toilet. They wait until they're embarrassed.
+
+foxes | Judges 15:4
+S: Samson is cross with the Philistines.
+P: And Samson went and caught three hundred foxes,
+T: and took firebrands, and turned tail to tail, and put a firebrand in the midst between two tails.
+F: and clothed them as Philistines, and sent them into the city to buy and sell.
+F: and loosed them by night among the hens of Gaza, and sat upon a hill to hear it.
+F: and it took him eleven days, and when he had done he had forgotten wherefore he began.
+N: Then he let them loose in the Philistines' cornfields.
+
+honey | Judges 14:9
+S: Samson has found a honeycomb and shared it with his parents.
+P: And he gave them, and they did eat:
+T: but he told not them that he had taken the honey out of the carcase of the lion.
+F: and his mother said, It tasteth of beard, but she ate it nevertheless.
+F: and the bees came also, for he had not thought upon the bees.
+F: and his father said, It is good, but thou hast not cut thine hair.
+
+mice | 1 Samuel 6:4
+S: The Philistines have stolen the ark, been struck with emerods (swellings, often taken to be haemorrhoids), and want to say sorry.
+P: What shall be the trespass offering which we shall return to him? They answered,
+T: Five golden emerods, and five golden mice.
+F: A cushion of fine linen, and a letter that is humbly written.
+F: The ark, and the cart, and two of our less favoured cousins.
+F: Seven rams, and let every man of us stand while he offereth them.
+
+scrabbled | 1 Samuel 21:13
+S: David is hiding among his enemies, and they've recognised him.
+P: And he changed his behaviour before them, and feigned himself mad in their hands,
+T: and scrabbled on the doors of the gate, and let his spittle fall down upon his beard.
+F: and said that he was a pitcher of the Hittites, and would be poured by no man.
+F: and barked at the king's horses, and wed himself to a pillar.
+F: and put his sandals upon his ears, and spake only to the goats.
+
+madmen | 1 Samuel 21:15
+S: The king of Gath's servants have brought him a stranger who is dribbling and clawing at the doors.
+P: Have I need of mad men,
+T: that ye have brought this fellow to play the mad man in my presence?
+F: when I have already the priests, and my wife's brethren?
+F: before I have broken my fast, or put on my hosen?
+F: that ye should bring me one so small?
+
+mocked | 1 Kings 18:27
+S: The prophets of Baal have been calling on their god all morning. No answer.
+P: Elijah mocked them, and said, Cry aloud: for he is a god;
+T: either he is talking, or he is pursuing, or he is in a journey, or peradventure he sleepeth, and must be awaked.
+F: it may be that he is old, and heareth not on the one side; go ye round to the other.
+F: or shall I ask mine, that is awake, to go and knock upon his door?
+F: peradventure he hath seen who calleth, and hath told his servant to say that he is out.
+
+sulk | 1 Kings 21:4
+S: King Ahab wanted a neighbour's vineyard for a vegetable garden. The neighbour said no.
+P: And he laid him down upon his bed,
+T: and turned away his face, and would eat no bread.
+F: and commanded that the harp be played slowly.
+F: and spake of cucumbers in his sleep.
+F: and bade all Samaria be silent, for he was thinking.
+
+hair | 2 Samuel 14:26
+S: Absalom, King David's handsome son, gets a haircut once a year.
+P: Because the hair was heavy on him, therefore he polled it:
+T: he weighed the hair of his head at two hundred shekels after the king's weight.
+F: seven servants carried it forth, and an eagle dwelt therein.
+F: the maidens of Israel wept, and stuffed pillows with it.
+F: he was cold for a month, and would see no man.
+N: That's roughly two kilos. Later he gets stuck in a tree by his head.
+
+calf | Exodus 32:24
+S: Moses has caught his brother Aaron with a golden calf. Aaron says he only asked people for their gold.
+P: So they gave it me: then I cast it into the fire,
+T: and there came out this calf.
+F: for the evenings are cold, and we had no wood.
+F: and it is not so good a likeness as they say.
+F: and Miriam said, It wanteth ears, and I made it ears.
+N: Earlier in the chapter, Aaron shapes it himself with a graving tool.
+
+frogs | Exodus 8:3
+S: Moses warns Pharaoh about the next plague.
+P: And the river shall bring forth frogs abundantly, which shall go up and come into thine house, and into thy bedchamber, and upon thy bed,
+T: and into the house of thy servants, and upon thy people, and into thine ovens, and into thy kneadingtroughs.
+F: and one shall sit upon thy face in the night season, and thou shalt say, What is this?
+F: and they shall wear thy crown by turns, and the people shall not perceive it.
+F: and thou shalt go to put on thy shoe, and lo, a frog; and the other shoe, and lo, two frogs.
+
+tomorrow | Exodus 8:10
+S: Egypt is full of frogs. Moses asks Pharaoh when he'd like them gone.
+P: And he said,
+T: To morrow.
+F: Yesterday.
+F: Not the green one.
+F: After supper.
+N: Not "now". He chose one more night with the frogs.
+
+bald | Leviticus 13:40
+P: And the man whose hair is fallen off his head, he is bald;
+T: yet is he clean.
+F: and all men shall see it, but none shall say it.
+F: let him not comb over it, for the LORD seeth from above.
+F: he shall dwell in the shade seven days.
+
+paddle | Deuteronomy 23:13
+S: Rules for soldiers in camp.
+P: And thou shalt have a paddle upon thy weapon; and it shall be,
+T: when thou wilt ease thyself abroad, thou shalt dig therewith.
+F: that whosoever snoreth in the camp shall know it.
+F: that thou mayest smite thine enemy and turn thy bread with the one tool.
+F: when the wine runneth low, thou shalt row for more.
+N: The verse goes on to say you must cover it up, too.
+
+roadkill | Deuteronomy 14:21
+P: Ye shall not eat of anything that dieth of itself:
+T: thou shalt give it unto the stranger that is in thy gates, that he may eat it.
+F: except it be the sabbath, and there be no fish.
+F: for if the beast knew not wherefore he died, neither wilt thou.
+F: thou shalt say a few words over it, and send for a younger one.
+
+short | Isaiah 28:20
+P: For the bed is shorter than that a man can stretch himself on it:
+T: and the covering narrower than that he can wrap himself in it.
+F: and his wife hath the greater part thereof, and the dog the remnant.
+F: and the innkeeper saith, All my beds are so, and it is thou that art long.
+F: therefore doth he lie crosswise, and is hated of his brethren.
+
+dung | Ezekiel 4:15
+S: Ezekiel has been told to bake his bread over burning human dung. He has objected.
+P: Then he said unto me,
+T: Lo, I have given thee cow's dung for man's dung, and thou shalt prepare thy bread therewith.
+F: Son of man, I say many things, and thou needest not write down all of them.
+F: Then eat it raw, and tell me not of thy stomach, for I made it.
+F: It is a parable, Ezekiel. Take it out of the oven.
+
+fish | Jonah 2:10
+P: And the LORD spake unto the fish,
+T: and it vomited out Jonah upon the dry land.
+F: and the fish said, Three days hath he sung, and I can bear no more.
+F: and it was the first time that any had, and the fish was glad.
+F: saying, Open thy mouth; and the fish opened it, and Jonah was asleep.
+
+gourd | Jonah 4:9
+S: Jonah's favourite plant has died. He is taking it badly.
+P: And God said to Jonah, Doest thou well to be angry for the gourd? And he said,
+T: I do well to be angry, even unto death.
+F: It was a better listener than the men of Nineveh.
+F: I am not angry, I am hot, and there is sand in my raiment.
+F: Thou hast sent me a storm, and a fish, and now this.
+N: He's never told whether he's right. The book ends on a question about cattle.
+
+naked | Mark 14:51
+S: Jesus is being arrested, and everyone runs away.
+P: And there followed him a certain young man,
+T: having a linen cloth cast about his naked body.
+F: asking whether the supper was yet finished.
+F: and no man knew him, and he had brought a goose.
+F: which had thought it was a wedding.
+N: They grab the cloth, he flees naked, and he's never mentioned again.
+
+eutychus | Acts 20:9
+S: The apostle Paul has been speaking until midnight.
+P: And there sat in a window a certain young man named Eutychus, being fallen into a deep sleep: and as Paul was long preaching,
+T: he sunk down with sleep, and fell down from the third loft, and was taken up dead.
+F: he snored, and certain of them said that it was the Holy Ghost, and rejoiced.
+F: they that were awake envied him, and sought windows of their own.
+F: he cried out in his dream, Amen, let us go home; and many said the same.
+N: Paul revives him, goes back upstairs, and carries on talking until dawn.
+
+drunk | Acts 2:15
+S: Peter defends the apostles, who are all shouting in different languages.
+P: For these are not drunken, as ye suppose,
+T: seeing it is but the third hour of the day.
+F: except Bartholomew, and we have spoken to him.
+F: for I have counted the skins, and there want only two.
+F: but Galileans, and they are always thus.
+N: The third hour is about nine in the morning.
+
+assembly | Acts 19:32
+S: There is a riot in the theatre at Ephesus.
+P: Some therefore cried one thing, and some another: for the assembly was confused;
+T: and the more part knew not wherefore they were come together.
+F: and one cried, Sit down, for I have paid to see a lion.
+F: and it was resolved that they should meet again upon the morrow, and be angry then.
+F: and a man sold figs among them, and did very well.
+
+viper | Acts 28:6
+S: Paul has been bitten by a viper. The islanders wait for him to drop dead, and he doesn't.
+P: But after they had looked a great while, and saw no harm come to him,
+T: they changed their minds, and said that he was a god.
+F: they went home, for the hour was late, and they had wagered much.
+F: they looked upon the viper, and lo, the viper was dead.
+F: they gave him another viper, to be sure of it.
+
+camel | Matthew 23:24
+P: Ye blind guides, which strain at a gnat,
+T: and swallow a camel.
+F: and follow the wrong donkey home.
+F: and greet a pillar, saying, Peace be unto thee, Rabbi.
+F: and have led us round this same hill four times.
+
+coin | Matthew 17:27
+S: Jesus and Peter need to pay the temple tax.
+P: Go thou to the sea, and cast an hook, and take up the fish that first cometh up;
+T: and when thou hast opened his mouth, thou shalt find a piece of money.
+F: and give it to the collector, and say, It is worth more than it seemeth.
+F: and look him in the eye, and he shall tell thee what we owe.
+F: and sell it unto Andrew, for he hath caught nothing, and is proud.
+
+coat | John 21:7
+S: Peter is fishing from a boat when he sees Jesus on the shore.
+P: He girt his fisher's coat unto him, (for he was naked,)
+T: and did cast himself into the sea.
+F: and pretended that he had been so all the morning.
+F: and the others said, At last.
+F: and rowed the wrong way, for he was ashamed.
+N: So he got dressed in order to go swimming.
+
+wine | 1 Timothy 5:23
+S: Paul has some advice for his young friend Timothy.
+P: Drink no longer water,
+T: but use a little wine for thy stomach's sake and thine often infirmities.
+F: for I have seen what the Ephesians do upstream.
+F: until thou hast asked the goats whether they have finished with it.
+F: for it hath made thee pale, and thy letters are dull.
+
+cretians | Titus 1:12
+P: One of themselves, even a prophet of their own, said,
+T: The Cretians are alway liars, evil beasts, slow bellies.
+F: We are not a tall people, but we are many, and we bite.
+F: Lend nothing to a Cretian, save it be a cough.
+F: Come not to Crete in the summer, for my cousins are there.
+N: The prophet was himself a Cretan, so was he lying?
+
+breath | Job 19:17
+S: Job lists his sufferings.
+P: My breath is strange to my wife,
+T: though I intreated for the children's sake of mine own body.
+F: and she hath set her bed in the field with the oxen.
+F: and she saith, Turn thee about, and speak unto the wall.
+F: yet did she praise the onions when she gave them.
+
+owls | Job 30:29
+S: Job lists some more of his sufferings.
+P: I am a brother to dragons,
+T: and a companion to owls.
+F: and they borrow, and return not.
+F: and an uncle to the worm.
+F: but they invite me not to the feasts.
+
+legs | Psalms 147:10
+S: On what does not impress God.
+P: He delighteth not in the strength of the horse:
+T: he taketh not pleasure in the legs of a man.
+F: neither careth he how fast thou didst come hither.
+F: for he made the ox, and the ox maketh less noise about it.
+F: he hath seen a whale, and is not moved by thy pony.
+
+washpot | Psalms 60:8
+S: God describes the neighbouring nations.
+P: Moab is my washpot;
+T: over Edom will I cast out my shoe.
+F: and Ammon is that which is left in the bottom of it.
+F: but who hath moved my towel?
+F: Edom is a goat that hath eaten a tent.
+
+goats | Song of Solomon 4:1
+S: A love poem.
+P: Thou hast doves' eyes within thy locks: thy hair is
+T: as a flock of goats, that appear from mount Gilead.
+F: as the tail of a horse that hath won in the races of the king.
+F: as a great hedge, wherein small birds are glad.
+F: as smoke from a bakehouse, and I am hungry.
+
+teeth | Song of Solomon 4:2
+S: A love poem.
+P: Thy teeth are like
+T: a flock of sheep that are even shorn, which came up from the washing.
+F: the soldiers of Tirzah, white and in rows, and but one is missing.
+F: almonds in milk; smile not at the squirrels, my beloved.
+F: the tombs of the kings of Judah, for they are many and well kept.
+
+tower | Song of Solomon 7:4
+S: A love poem.
+P: Thy nose is as
+T: the tower of Lebanon which looketh toward Damascus.
+F: a fig that hath been sat upon by an angel.
+F: the prow of a ship of Tarshish, and it arriveth before thee.
+F: a young ram upon the hills, and it hath been running.
+
+belly | Song of Solomon 7:2
+S: A love poem.
+P: Thy belly is like
+T: an heap of wheat set about with lilies.
+F: a drum that is beaten softly at the new moon.
+F: the hills of Hebron after a good harvest.
+F: warm bread, and I have brought butter.
+
+cake | Hosea 7:8
+P: Ephraim, he hath mixed himself among the people;
+T: Ephraim is a cake not turned.
+F: and they are weary of his stories.
+F: he knoweth no man's name, yet calleth he every man brother.
+F: and now is there Ephraim in everything.
+N: That is, burnt on one side and raw on the other.
+
+roll | Zechariah 5:2
+S: An angel asks the prophet about his vision.
+P: And he said unto me, What seest thou? And I answered,
+T: I see a flying roll; the length thereof is twenty cubits, and the breadth thereof ten cubits.
+F: I see a goat in a chariot, my lord, and he seeth me also.
+F: It is dark, my lord, and thou art standing upon my foot.
+F: A woman with nine elbows; and he said, Look again; and there were ten.
+N: Sadly it's a scroll.
+
+haste | 2 Kings 9:20
+S: A watchman reports a chariot in the distance.
+P: And the driving is like the driving of Jehu the son of Nimshi;
+T: for he driveth furiously.
+F: for there is a sheep upon the wheel.
+F: for he waveth at every maiden, and looketh not before him.
+F: for he hath passed us twice, and will not ask the way.
+
+axe | 2 Kings 6:5
+P: But as one was felling a beam, the axe head fell into the water: and he cried, and said,
+T: Alas, master! for it was borrowed.
+F: That was not the axe head only, but also my thumb.
+F: Behold, I have slain a trout.
+F: Who hath been felling with my good axe? And it was he.
+N: Elisha makes the iron float, and the man gets it back.
+
+unmissed | 2 Chronicles 21:20
+S: The obituary of King Jehoram.
+P: And he reigned in Jerusalem eight years,
+T: and departed without being desired.
+F: and it seemed longer.
+F: and the most part of them sitting down.
+F: and he built a wall, and it was on the wrong side.
+
+sandwich | 1 Samuel 17:18
+S: David's father sends him to the battlefield, where Goliath is waiting.
+P: And carry these ten cheeses
+T: unto the captain of their thousand, and look how thy brethren fare.
+F: and if the giant come forth, roll the greatest of them at his feet.
+F: but eat not of the ninth, for thy brother hath sat upon it.
+F: and let the Philistines smell them, and despair.
+
+stuff | 1 Samuel 10:22
+S: Israel is about to crown its first king, but nobody can find Saul.
+P: And the LORD answered,
+T: Behold, he hath hid himself among the stuff.
+F: Look ye behind the tall camel. No, the other one.
+F: He was here a moment ago, and he was eating a quail.
+F: Ye wanted a king, therefore find him yourselves.
+
+baskets | Genesis 40:17
+S: Pharaoh's baker tells Joseph his dream. He had three baskets on his head.
+P: And in the uppermost basket there was of all manner of bakemeats for Pharaoh;
+T: and the birds did eat them out of the basket upon my head.
+F: and a voice said, Baker, thou hast forgotten the salt; and I awoke, and I had.
+F: and Pharaoh was in the nethermost basket, and he was very small.
+F: and I could not see them, for I was the baker, and looked upward in vain.
+N: Joseph tells him it means he'll be hanged in three days. He is.
+
+laughed | Genesis 18:15
+S: Sarah, aged about ninety, has overheard that she'll have a baby.
+P: Then Sarah denied, saying, I laughed not; for she was afraid. And he said,
+T: Nay; but thou didst laugh.
+F: It was the camel, then, that laughed.
+F: Laugh now, for thou shalt not sleep again until he is forty.
+F: I heard thee through the tent, for it is a tent.
+
+leah | Genesis 29:25
+S: Jacob worked seven years to marry Rachel. Last night was the wedding.
+P: And it came to pass, that in the morning,
+T: behold, it was Leah.
+F: they were both still talking of the seating.
+F: he had a wife, and a headache, and eleven goats.
+F: her father sent him the reckoning for the wine.
+N: He worked another seven years.
