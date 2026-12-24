@@ -103,7 +103,6 @@ F: he that knoweth all things is seldom asked to supper.
 F: wear a hat in the summer, and trust no man that selleth from a boat.
 
 ass | Numbers 22:28
-S: Balaam has been beating his donkey, which can see an angel that he can't.
 P: And the LORD opened the mouth of the ass, and she said unto Balaam,
 T: What have I done unto thee, that thou hast smitten me these three times?
 F: Thou art heavier than thou wast in Moab, and I have said nothing until now.
@@ -145,7 +144,6 @@ F: It is well, for he snoreth not, and we shall have peace.
 N: "Covering his feet" is a polite way of saying he's on the toilet. They wait until they're embarrassed.
 
 foxes | Judges 15:4
-S: Samson is cross with the Philistines.
 P: And Samson went and caught three hundred foxes,
 T: and took firebrands, and turned tail to tail, and put a firebrand in the midst between two tails.
 F: and clothed them as Philistines, and sent them into the city to buy and sell.
@@ -178,7 +176,6 @@ F: and barked at the king's horses, and wed himself to a pillar.
 F: and put his sandals upon his ears, and spake only to the goats.
 
 madmen | 1 Samuel 21:15
-S: The king of Gath's servants have brought him a stranger who is dribbling and clawing at the doors.
 P: Have I need of mad men,
 T: that ye have brought this fellow to play the mad man in my presence?
 F: when I have already the priests, and my wife's brethren?
@@ -220,7 +217,6 @@ F: and Miriam said, It wanteth ears, and I made it ears.
 N: Earlier in the chapter, Aaron shapes it himself with a graving tool.
 
 frogs | Exodus 8:3
-S: Moses warns Pharaoh about the next plague.
 P: And the river shall bring forth frogs abundantly, which shall go up and come into thine house, and into thy bedchamber, and upon thy bed,
 T: and into the house of thy servants, and upon thy people, and into thine ovens, and into thy kneadingtroughs.
 F: and one shall sit upon thy face in the night season, and thou shalt say, What is this?
@@ -244,7 +240,6 @@ F: let him not comb over it, for the LORD seeth from above.
 F: he shall dwell in the shade seven days.
 
 paddle | Deuteronomy 23:13
-S: Rules for soldiers in camp.
 P: And thou shalt have a paddle upon thy weapon; and it shall be,
 T: when thou wilt ease thyself abroad, thou shalt dig therewith.
 F: that whosoever snoreth in the camp shall know it.
@@ -291,16 +286,14 @@ F: Thou hast sent me a storm, and a fish, and now this.
 N: He's never told whether he's right. The book ends on a question about cattle.
 
 naked | Mark 14:51
-S: Jesus is being arrested, and everyone runs away.
 P: And there followed him a certain young man,
 T: having a linen cloth cast about his naked body.
 F: asking whether the supper was yet finished.
 F: and no man knew him, and he had brought a goose.
 F: which had thought it was a wedding.
-N: They grab the cloth, he flees naked, and he's never mentioned again.
+N: This is during Jesus's arrest. They grab the cloth, he flees naked, and he's never mentioned again.
 
 eutychus | Acts 20:9
-S: The apostle Paul has been speaking until midnight.
 P: And there sat in a window a certain young man named Eutychus, being fallen into a deep sleep: and as Paul was long preaching,
 T: he sunk down with sleep, and fell down from the third loft, and was taken up dead.
 F: he snored, and certain of them said that it was the Holy Ghost, and rejoiced.
@@ -318,7 +311,6 @@ F: but Galileans, and they are always thus.
 N: The third hour is about nine in the morning.
 
 assembly | Acts 19:32
-S: There is a riot in the theatre at Ephesus.
 P: Some therefore cried one thing, and some another: for the assembly was confused;
 T: and the more part knew not wherefore they were come together.
 F: and one cried, Sit down, for I have paid to see a lion.
@@ -341,7 +333,6 @@ F: and greet a pillar, saying, Peace be unto thee, Rabbi.
 F: and have led us round this same hill four times.
 
 coin | Matthew 17:27
-S: Jesus and Peter need to pay the temple tax.
 P: Go thou to the sea, and cast an hook, and take up the fish that first cometh up;
 T: and when thou hast opened his mouth, thou shalt find a piece of money.
 F: and give it to the collector, and say, It is worth more than it seemeth.
@@ -358,7 +349,6 @@ F: and rowed the wrong way, for he was ashamed.
 N: So he got dressed in order to go swimming.
 
 wine | 1 Timothy 5:23
-S: Paul has some advice for his young friend Timothy.
 P: Drink no longer water,
 T: but use a little wine for thy stomach's sake and thine often infirmities.
 F: for I have seen what the Ephesians do upstream.
@@ -374,7 +364,6 @@ F: Come not to Crete in the summer, for my cousins are there.
 N: The prophet was himself a Cretan, so was he lying?
 
 breath | Job 19:17
-S: Job lists his sufferings.
 P: My breath is strange to my wife,
 T: though I intreated for the children's sake of mine own body.
 F: and she hath set her bed in the field with the oxen.
@@ -382,15 +371,14 @@ F: and she saith, Turn thee about, and speak unto the wall.
 F: yet did she praise the onions when she gave them.
 
 owls | Job 30:29
-S: Job lists some more of his sufferings.
 P: I am a brother to dragons,
 T: and a companion to owls.
 F: and they borrow, and return not.
 F: and an uncle to the worm.
 F: but they invite me not to the feasts.
+N: Job is listing his sufferings.
 
 legs | Psalms 147:10
-S: On what does not impress God.
 P: He delighteth not in the strength of the horse:
 T: he taketh not pleasure in the legs of a man.
 F: neither careth he how fast thou didst come hither.
@@ -398,15 +386,14 @@ F: for he made the ox, and the ox maketh less noise about it.
 F: he hath seen a whale, and is not moved by thy pony.
 
 washpot | Psalms 60:8
-S: God describes the neighbouring nations.
 P: Moab is my washpot;
 T: over Edom will I cast out my shoe.
 F: and Ammon is that which is left in the bottom of it.
 F: but who hath moved my towel?
 F: Edom is a goat that hath eaten a tent.
+N: God is describing the neighbouring nations.
 
 goats | Song of Solomon 4:1
-S: A love poem.
 P: Thou hast doves' eyes within thy locks: thy hair is
 T: as a flock of goats, that appear from mount Gilead.
 F: as the tail of a horse that hath won in the races of the king.
@@ -414,7 +401,6 @@ F: as a great hedge, wherein small birds are glad.
 F: as smoke from a bakehouse, and I am hungry.
 
 teeth | Song of Solomon 4:2
-S: A love poem.
 P: Thy teeth are like
 T: a flock of sheep that are even shorn, which came up from the washing.
 F: the soldiers of Tirzah, white and in rows, and but one is missing.
@@ -422,7 +408,6 @@ F: almonds in milk; smile not at the squirrels, my beloved.
 F: the tombs of the kings of Judah, for they are many and well kept.
 
 tower | Song of Solomon 7:4
-S: A love poem.
 P: Thy nose is as
 T: the tower of Lebanon which looketh toward Damascus.
 F: a fig that hath been sat upon by an angel.
@@ -430,7 +415,6 @@ F: the prow of a ship of Tarshish, and it arriveth before thee.
 F: a young ram upon the hills, and it hath been running.
 
 belly | Song of Solomon 7:2
-S: A love poem.
 P: Thy belly is like
 T: an heap of wheat set about with lilies.
 F: a drum that is beaten softly at the new moon.
@@ -446,7 +430,6 @@ F: and now is there Ephraim in everything.
 N: That is, burnt on one side and raw on the other.
 
 roll | Zechariah 5:2
-S: An angel asks the prophet about his vision.
 P: And he said unto me, What seest thou? And I answered,
 T: I see a flying roll; the length thereof is twenty cubits, and the breadth thereof ten cubits.
 F: I see a goat in a chariot, my lord, and he seeth me also.
@@ -455,7 +438,6 @@ F: A woman with nine elbows; and he said, Look again; and there were ten.
 N: Sadly it's a scroll.
 
 haste | 2 Kings 9:20
-S: A watchman reports a chariot in the distance.
 P: And the driving is like the driving of Jehu the son of Nimshi;
 T: for he driveth furiously.
 F: for there is a sheep upon the wheel.
@@ -471,7 +453,6 @@ F: Who hath been felling with my good axe? And it was he.
 N: Elisha makes the iron float, and the man gets it back.
 
 unmissed | 2 Chronicles 21:20
-S: The obituary of King Jehoram.
 P: And he reigned in Jerusalem eight years,
 T: and departed without being desired.
 F: and it seemed longer.
@@ -479,12 +460,12 @@ F: and the most part of them sitting down.
 F: and he built a wall, and it was on the wrong side.
 
 sandwich | 1 Samuel 17:18
-S: David's father sends him to the battlefield, where Goliath is waiting.
 P: And carry these ten cheeses
 T: unto the captain of their thousand, and look how thy brethren fare.
 F: and if the giant come forth, roll the greatest of them at his feet.
 F: but eat not of the ninth, for thy brother hath sat upon it.
 F: and let the Philistines smell them, and despair.
+N: David meets Goliath when he delivers them.
 
 stuff | 1 Samuel 10:22
 S: Israel is about to crown its first king, but nobody can find Saul.
@@ -523,15 +504,14 @@ N: He worked another seven years.
 # ---- Rude ones. "rude" in the header lets the host switch them off. ----
 
 horses | Ezekiel 23:20 | rude
-S: God complains about a woman who stands for Jerusalem, and her lovers in Egypt.
 P: For she doted upon their paramours,
 T: whose flesh is as the flesh of asses, and whose issue is like the issue of horses.
 F: which were as cedars before noon, and as reeds after supper.
 F: and they came in unto her by companies, and the bed was reproved.
 F: whose loins were as the pillars of Memphis, and their manners likewise.
+N: She stands for Jerusalem, and her lovers for Egypt.
 
 roes | Song of Solomon 7:3 | rude
-S: A love poem.
 P: Thy two breasts are like
 T: two young roes that are twins.
 F: the domes of Tirzah, when the sun is behind them.
@@ -539,7 +519,6 @@ F: two loaves that rise together, and I am a hungry man.
 F: watchmen upon the wall, and neither of them sleepeth.
 
 palm | Song of Solomon 7:8 | rude
-S: A love poem. He has just told her that she's as tall as a palm tree.
 P: I said, I will go up to the palm tree,
 T: I will take hold of the boughs thereof: now also thy breasts shall be as clusters of the vine.
 F: and I will not come down until I have found both the coconuts.
@@ -547,7 +526,6 @@ F: and thou shalt sway, my beloved, and I shall cling, and we shall both cry out
 F: and tarry there until the morning, though my knees be sore.
 
 hole | Song of Solomon 5:4 | rude
-S: A love poem. She's in bed, and he has turned up in the night.
 P: My beloved put in his hand by the hole of the door,
 T: and my bowels were moved for him.
 F: and it was not the door, but I corrected him not.
@@ -564,7 +542,6 @@ F: that he kept on his sandals, and she held it against him.
 N: God kills him for it, which gave English the word "onanism".
 
 secrets | Deuteronomy 25:11 | rude
-S: A law about a very specific situation.
 P: When men strive together one with another, and the wife of the one draweth near for to deliver her husband out of the hand of him that smiteth him,
 T: and putteth forth her hand, and taketh him by the secrets.
 F: and her raiment falleth, and both men cease to strive.
@@ -573,7 +550,6 @@ F: and sitteth upon him, until his face be blue.
 N: The penalty is losing the hand.
 
 stones | Deuteronomy 23:1 | rude
-S: A rule about who may join the congregation.
 P: He that is wounded in the stones,
 T: or hath his privy member cut off, shall not enter into the congregation of the LORD.
 F: shall sit upon a cushion, and none shall ask him wherefore.
@@ -624,7 +600,6 @@ F: a man with his breeches dry.
 N: That's how the King James Bible says "any man". The phrase turns up six times.
 
 neighed | Jeremiah 5:8 | rude
-S: Jeremiah on the men of Jerusalem.
 P: They were as fed horses in the morning:
 T: every one neighed after his neighbour's wife.
 F: they rose before the sun, and their wives feigned sleep.
@@ -632,7 +607,6 @@ F: there was not a robe in the city that hung straight.
 F: and as sleeping dogs by the evening, and their wives were content.
 
 burn | 1 Corinthians 7:9 | rude
-S: Paul, who would rather everyone stayed single like him, gives some marriage advice.
 P: But if they cannot contain, let them marry:
 T: for it is better to marry than to burn.
 F: and within the year they shall contain very well.
@@ -640,7 +614,6 @@ F: for the walls are thin, and I am trying to write.
 F: but not on a Sunday, and not in Corinth.
 
 hind | Proverbs 5:19 | rude
-S: A father advises his son to stick with his wife.
 P: Let her be as the loving hind and pleasant roe;
 T: let her breasts satisfy thee at all times; and be thou ravished always with her love.
 F: and be thou as the ox, slow and steady, and stop when she biddeth thee.
@@ -656,7 +629,6 @@ F: Isaac was upon the well, and Rebekah upon Isaac, and the bucket was cast asid
 F: they saw him also, and Isaac waved.
 
 wipeth | Proverbs 30:20 | rude
-S: One of the wonders of the world, according to a wise man.
 P: Such is the way of an adulterous woman;
 T: she eateth, and wipeth her mouth, and saith, I have done no wickedness.
 F: she cometh in by the window, and saith, What a wind there is.
@@ -664,7 +636,6 @@ F: she calleth out the wrong name, and saith that it is Hebrew.
 F: she goeth forth to borrow salt, and returneth at dawn without it.
 
 knives | Joshua 5:3 | rude
-S: Joshua has a big job to do before the battle of Jericho.
 P: And Joshua made him sharp knives,
 T: and circumcised the children of Israel at the hill of the foreskins.
 F: and shewed them unto the men, and the men remembered that they had oxen to feed.

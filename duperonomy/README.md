@@ -5,7 +5,7 @@ A variant of Stanza and Deliver, for 2 to 8 players. Everyone sees the start of 
 Same rules and points as Stanza and Deliver (3 for the truth, 2 per player fooled, 2 per favourite vote), with these differences:
 
 - One ending of up to 160 characters, not two lines.
-- Many verses have a line setting the scene.
+- Some verses have a line setting the scene, only where the start makes no sense without it.
 - The house is "the serpent". At the end, whoever won the most favourite votes is canonised as a saint.
 - No quota of terrible ones.
 - 19 rude verses, which the host can leave out in the lobby.

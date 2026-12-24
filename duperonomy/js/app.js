@@ -216,7 +216,10 @@ const SNAIL = '<path d="M256 808c-6-30 8-34 14-46 4-8 12-10 16-2 2 8-2 14-4 22h6
 const joust = () => h('div', { class: 'joust' }, svg('<g ' + INK + '><path d="M10 812C90 800 300 806 384 812" fill="none"/><path d="M40 812c4-16 10-18 12-6M210 808c3-18 10-16 11-1" fill="none" stroke="#2f6b3c"/>' + RABBIT + SNAIL + '</g>', '10 658 376 160'));
 const CREATURES = [['250 664 134 146', '<g ' + INK + '>' + SNAIL + '</g>'], ['-34 -30 104 66', frog(0, 4, 1.05, '#5f9a4a') + frog(46, 16, .7, '#86b35e')], ['66 658 190 156', '<g ' + INK + '>' + RABBIT + '</g>']];
 const creature = () => { const c = CREATURES[(S.G.round - 1) % 3]; return h('div', { class: 'creature' }, svg(c[1], c[0])); };
-const capped = t => [h('b', { class: 'cap', text: t[0] }), t.slice(1)];
+// An illuminated capital: a gold letter over vine scrollwork. The plain letter stays for screen readers.
+const VINE = '<path d="M4 34C6 14 14 6 34 4M4 34c10 2 18-4 17-12-1-7-11-7-11 0 0 4 5 5 7 2M34 4c2 10-4 18-12 17M34 4c6 8 14 8 16 2" />';
+const cap = c => h('b', { class: 'cap' }, svg('<g class="vine">' + ['', 'translate(100 0) scale(-1 1)', 'translate(0 100) scale(1 -1)', 'translate(100 100) scale(-1 -1)'].map(t => '<g transform="' + t + '">' + VINE + '</g>').join('') + '</g><path class="edge" d="' + window.CAPS[c] + '"/><path d="' + window.CAPS[c] + '"/>', '0 0 100 100'), h('span', { class: 'sr', text: c }));
+const capped = t => [cap(t[0]), t.slice(1)];
 const verse = (two, cls) => h('p', { class: 'verse' + (cls ? ' ' + cls : '') }, two.map(l => h('span', null, /drop/.test(cls) ? capped(l) : l)));
 const opening = () => [poem().s ? h('p', { class: 'setting', text: poem().s }) : null, verse([poem().p + '\u00a0…'], 'lead drop')];
 // A halo: a gold ring seen from below, with rays
@@ -252,7 +255,7 @@ function vHome() {
   if (invited && !S.codeIn) S.codeIn = invited;
   const code = h('input', { type: 'text', id: 'code', maxlength: '4', autocomplete: 'off', autocapitalize: 'characters', value: S.codeIn, placeholder: 'ABCD',
     oninput: e => { S.codeIn = e.target.value; }, onkeydown: e => { if (e.key === 'Enter') joinRoom(S.codeIn); } });
-  return [h('div', { class: 'scene' }, h('section', { class: 'sheet title' }, h('h1', { 'aria-label': 'Duperonomy' }, h('b', { class: 'cap', text: 'D' }), 'uperonomy'),
+  return [h('div', { class: 'scene' }, h('section', { class: 'sheet title' }, h('h1', { 'aria-label': 'Duperonomy' }, cap('D'), 'uperonomy'),
       h('p', { text: 'You get the start of a real Bible verse. Make up the rest and fool your friends.' }))),
     h('div', { class: 'sheet' }, invited ? h('h2', { text: 'You\'re invited to room ' + invited }) : null, nameField(), h('div', { class: 'gap' }),
       h('div', { class: 'duo' }, h('div', null, h('label', { for: 'code', text: 'Room code' }), code), h('button', { class: 'btn', onclick: () => joinRoom(S.codeIn), disabled: S.busy || null, text: 'Join' })),
