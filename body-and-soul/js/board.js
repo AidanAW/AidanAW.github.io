@@ -8,15 +8,17 @@ let G = null, view = 'body', extra = {}, cam = null, mapOn = false, cc = null, g
 
 /* ---------- The house picture: one in colour, one grey for places you only remember ---------- */
 const pics = {}, load = n => (pics[n] ??= new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { delete pics[n]; no(new Error('Missing picture ' + n)); }; i.src = 'img/' + n; }));
-async function house(g) {
-  if (built === g.h) return; const Z = 360, T = Object.values(g.T), names = T.map(t => (t.n ? 'room-' + slug(t.n) : 'way-' + t.ex) + '.jpg');
+let drawing = null, turnOf = Promise.resolve();      // one picture at a time, and only for the newest house
+function house(g) { if (built === g.h) return Promise.resolve(); if (drawing && drawing.h === g.h) return drawing.p; const job = { h: g.h }; drawing = job; job.p = turnOf.then(() => (drawing === job ? paintHouse(g, job) : null)).finally(() => { if (drawing === job) drawing = null; }); turnOf = job.p.catch(() => {}); return job.p; }
+async function paintHouse(g, job) {
+  B.drawn++; const Z = 360, T = Object.values(g.T), names = T.map(t => (t.n ? 'room-' + slug(t.n) : 'way-' + t.ex) + '.jpg');
   await Promise.all([...names, ...'NESW'.split('').map(d => 'gap-' + d + '.webp')].map(load)); try { await document.fonts.load('38px Jolly'); } catch {}
   const c = document.createElement('canvas'); c.width = g.size[0] * Z; c.height = g.size[1] * Z; const x = c.getContext('2d', { willReadFrequently: true });
   for (const [i, t] of T.entries()) { const X = t.c * Z, Y = t.r * Z; x.drawImage(await load(names[i]), X, Y, Z, Z); if (t.n) for (const d of t.ex) x.drawImage(await load('gap-' + d + '.webp'), X, Y, Z, Z); }
   for (const t of T) if (t.n) { x.save(); x.translate((t.c + .5) * Z, t.r * Z + (t.ex.includes('N') ? 74 : 33)); x.rotate(((t.c * 7 + t.r * 3) % 5 - 2) * .02); x.font = '44px Jolly, Georgia, serif'; const w = x.measureText(t.n).width / 2 + 20;
     x.beginPath(); [[-w, -22], [w - 3, -25], [w + 11, -2], [w, 21], [-w + 3, 24], [-w - 9, 2]].forEach(p => x.lineTo(...p)); x.closePath(); x.fillStyle = '#c49a5e'; x.strokeStyle = INK; x.lineWidth = 5; x.lineJoin = 'round'; x.fill(); x.stroke(); x.fillStyle = '#1d0f0a'; x.textAlign = 'center'; x.fillText(t.n, 0, 13); x.restore(); }
   const save = () => new Promise(r => c.toBlob(b => r(URL.createObjectURL(b)), 'image/jpeg', .86)), colour = await save(), px = x.getImageData(0, 0, c.width, c.height), d = px.data;
-  for (let i = 0; i < d.length; i += 4) { const v = .17 * d[i] + .3 * d[i + 1] + .1 * d[i + 2]; d[i] = v + 11; d[i + 1] = v + 10; d[i + 2] = v * 1.08 + 19; } x.putImageData(px, 0, 0); const grey = await save(); c.width = c.height = 0;
+  for (let i = 0; i < d.length; i += 4) { const v = .17 * d[i] + .3 * d[i + 1] + .1 * d[i + 2]; d[i] = v + 11; d[i + 1] = v + 10; d[i + 2] = v * 1.08 + 19; } x.putImageData(px, 0, 0); const grey = await save(); c.width = c.height = 0; if (drawing !== job || !$('iG')) { URL.revokeObjectURL(colour); URL.revokeObjectURL(grey); return; }
   for (const id of ['iG', 'iP', 'iM']) { const e = $(id), old = e.getAttribute('href'); e.setAttribute('width', g.size[0] * 300); e.setAttribute('height', g.size[1] * 300); e.setAttribute('href', id === 'iG' ? grey : colour); if (old && id !== 'iP') URL.revokeObjectURL(old); }
   built = g.h;
 }
@@ -27,7 +29,7 @@ const HTML = `<svg id="svg" role="img" aria-label="The board. Tap a square to pl
 <path id="eP" fill="none" stroke-width="3.5" stroke-dasharray="2 11" stroke-linecap="round" opacity=".75"/><path id="eM" fill="none" stroke-width="4" stroke-dasharray="2 11" stroke-linecap="round"/><g id="things"></g><g id="plan"></g><g id="tokens"></g><g id="fx"></g></svg>
 <div id="die" hidden></div><div id="tools"><button type="button" id="centre" hidden>Back to me</button><button type="button" id="map" aria-pressed="false">Map</button></div>`;
 function mount(el, onTap) {
-  el.innerHTML = HTML; tok = {}; built = ''; cam = null; mapOn = false; cc = null; W = null; was = { view: null, set: new Set() }; moving.clear();
+  el.innerHTML = HTML; tok = {}; built = ''; drawing = null; cam = null; mapOn = false; cc = null; W = null; was = { view: null, set: new Set() }; moving.clear();
   $('tokens').innerHTML = '<path id="th" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="2 12" opacity=".9"/>';
   for (const n of ['soul', 'ghost', 'body']) { const g = document.createElementNS(NS, 'g'); g.dataset.t = n; g.innerHTML = `<ellipse rx="30" ry="9" cy="6" fill="#000" opacity=".45"/><g><image href="img/${n}.webp" x="-140" y="-230" width="280" height="300"/><g></g></g>`; $('tokens').append(g); tok[n] = { g, sh: g.firstChild, art: g.lastChild, load: g.lastChild.lastChild, x: 0, y: 0, lift: 0, sx: 1, sy: 1, rot: 0, op: 1 }; }
   $('map').onclick = () => { mapOn = !mapOn; cam = null; draw(); }; $('centre').onclick = () => { cam = null; draw(); };
@@ -118,6 +120,6 @@ async function play(f, i, after) {
   if (f.t === 'stir') { S('stir'); after(g); return nap(900); }
   if (f.t === 'won') S('won'); after(g);
 }
-const B = { fast: false, mount, house, show, play, home() { cam = null; }, map(v) { mapOn = v; draw(); }, redraw: draw, at: p => { const s = $('svg'), b = s.getBoundingClientRect(), v = camera(), [x, y] = mid(p); return [b.left + (x - v[0]) * b.width / v[2], b.top + (y - v[1]) * b.height / v[3]]; } };
+const B = { fast: false, drawn: 0, mount, house, show, play, home() { cam = null; }, map(v) { mapOn = v; draw(); }, redraw: draw, at: p => { const s = $('svg'), b = s.getBoundingClientRect(), v = camera(), [x, y] = mid(p); return [b.left + (x - v[0]) * b.width / v[2], b.top + (y - v[1]) * b.height / v[3]]; } };
 root.Board = B; addEventListener('resize', () => { if (G && $('svg')) draw(); });
 })(window);

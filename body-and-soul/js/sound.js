@@ -37,7 +37,7 @@ const crackle = (at, ms, vol) => { for (let q = 0; q < ms; q += R(25, 90)) air(a
 const flare = (at, vol) => { air(at, 1900, 2700, 120, vol * .9, { q: .8, rise: .01 }); air(at + 90, 260, 620, 420, vol * 1.5, { type: 'lowpass', rise: .06, echo: .3 }); crackle(at + 140, 480, vol * .7); };
 const SOUNDS = {
   body(i) { thud(0, 150 + (i % 2) * 14, 62, 95, .3); air(0, 900, 300, 45, .16); if (Math.random() < .12) creak(20, 170, .16); },
-  soul(i) { air(0, 420 + (i % 2) * 90, 820 + (i % 2) * 90, 230, .13); },
+  soul(i) { air(0, 420 + (i % 2) * 90, 820 + (i % 2) * 90, 230, .24); },
   ghost() { air(0, 150, 95, 320, .4); thud(0, 62, 44, 300, .2); },
   slime() { air(0, 260, 340, 130, .5, { via: 900, q: 5, rise: .02 }); thud(20, 95, 175, 90, .22); air(120, 380, 210, 170, .42, { via: 760, q: 6, rise: .02 }); thud(150, 130, 70, 110, .2); },
   matches() { for (let i = 0; i < 6; i++) { const t = i * 48 + R(-10, 10); strike(t, WOOD, R(520, 760), 38, .11, .1, .6); air(t, 2400, 1500, 24, .1, { rise: .001 }); } },
@@ -54,8 +54,8 @@ const SOUNDS = {
   fling() { air(0, 260, 380, 620, .34, { via: 1500, echo: .5 }); thud(480, 110, 60, 160, .3); },
   pick() { air(0, 700, 420, 110, .16); strike(60, WOOD, 210, 90, .22, .2, .4); },
   drop() { strike(0, WOOD, 130, 150, .4, .3); thud(0, 100, 55, 140, .25); },
-  lift() { air(0, 330, 1050, 420, .2, { echo: .5 }); air(110, 480, 1400, 380, .1, { echo: .6 }); },
-  lay() { air(0, 1000, 320, 420, .2, { echo: .5 }); },
+  lift() { air(0, 330, 1050, 420, .32, { echo: .5 }); air(110, 480, 1400, 380, .1, { echo: .6 }); },
+  lay() { air(0, 1000, 320, 420, .32, { echo: .5 }); },
   iron() { strike(0, IRON, 190, 260, .22, .3, .5); crackle(80, 260, .16); },
   use() { strike(0, WOOD, 190, 110, .25, .3); air(80, 300, 760, 420, .16, { echo: .5 }); },
   step() { strike(0, BELL, 262, 900, .12, .5, 0); },
