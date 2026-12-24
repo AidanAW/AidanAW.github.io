@@ -36,7 +36,8 @@ function h(tag, props, ...kids) {
 /* ---------- State ---------- */
 const S = { uid: null, room: '', G: null, rev: 0, P: {}, played: {}, dict: null, ready: false, online: true,
   nick: store.get('name', ''), codeIn: '', draft: '', editing: false, lieMsg: '', oddOk: '', rounds: 5, rude: store.get('rude', true), confirm: null, toast: '', notice: '', busy: false };
-let listeners = [];
+let listeners = [], clockGap = 0;
+const now = () => Date.now() + clockGap;      // the server's clock, so every phone shows the same countdown
 
 const me = () => S.P[S.uid];
 const joined = () => !!me() && !me().left;
@@ -121,13 +122,14 @@ async function joinRoom(code) {
 const freshGame = () => ({ v: 1, gid: 'g' + Date.now().toString(36), hostId: S.uid, phase: 'lobby', round: 0, totalRounds: S.rounds, order: [], poemId: null, options: [], truthers: [], results: null, scores: {}, stats: {} });
 
 /* ---------- Host actions ---------- */
+const R = H.RULES, until = secs => now() + secs * 1000;
 function markPlayed(id) { S.played[id] = Date.now(); db.ref(ROOT + 'played/' + id).set(S.played[id]).catch(() => {}); }
 const bank = () => POEMS.filter(p => S.rude || !p.x);
 function start() {
   if (!isHost()) return;
   const order = H.pickVerses(bank(), S.played, S.rounds);
   markPlayed(order[0]);
-  writeGame({ phase: 'write', round: 1, totalRounds: order.length, order, poemId: order[0], options: [], truthers: [], results: null, scores: {}, stats: {} });
+  writeGame({ phase: 'write', deadline: until(R.writeSecs), best: null, round: 1, totalRounds: order.length, order, poemId: order[0], options: [], truthers: [], results: null, scores: {}, stats: {} });
 }
 // Each player's record says which game and round it belongs to, so nothing carries over by accident.
 const key = () => S.G.gid + ':' + S.G.round;
@@ -135,19 +137,36 @@ const wrote = id => { const p = S.P[id]; return !!p && p.lieR === key() && !!p.l
 const guessOf = id => { const p = S.P[id]; return p && p.voteR === key() && p.vote || null; };
 const favOf = id => { const p = S.P[id]; return p && p.favR === key() && p.fav || null; };
 const isTruther = id => (S.G.truthers || []).includes(id);
+const locked = id => { const p = S.P[id]; return !!p && p.lockR === key(); };
 const voted = id => !!favOf(id) && (isTruther(id) || !!guessOf(id));
 function collect() {
   if (!isHost() || S.G.phase !== 'write') return;
   const verses = players().filter(wrote).map(id => ({ id, lines: [S.P[id].lie] }));
-  writeGame(Object.assign({ phase: 'vote' }, H.buildOptions(poem(), verses, players().length)));
+  writeGame(Object.assign({ phase: 'vote', deadline: until(R.voteSecs) }, H.buildOptions(poem(), verses, players().length)));
 }
 function reveal() {
   if (!isHost() || S.G.phase !== 'vote') return;
   const G = S.G, guesses = {}, favs = {};
   players().forEach(id => { if (guessOf(id)) guesses[id] = guessOf(id); if (favOf(id)) favs[id] = favOf(id); });
   const r = H.scoreRound(G.options, guesses, favs, G.truthers || []);
-  writeGame({ phase: 'reveal', results: { rows: r.rows, deltas: r.deltas, laureates: r.laureates }, scores: H.addUp(G.scores, r.deltas), stats: H.addStats(G.stats, r.stats) });
+  writeGame({ phase: 'reveal', best: H.bestLoved(G, r.rows), results: { rows: r.rows, deltas: r.deltas }, scores: H.addUp(G.scores, r.deltas), stats: H.addStats(G.stats, r.stats) });
 }
+const addTime = () => writeGame({ deadline: Math.max(S.G.deadline || 0, now()) + 30000 });
+// Runs twice a second. The host's phone moves the game on when everyone is in, or when time runs out.
+function tick() {
+  const G = S.G, el = $('timer');
+  if (!G || !S.room || !joined() || (G.phase !== 'write' && G.phase !== 'vote')) return;
+  const left = G.deadline ? G.deadline - now() : Infinity;
+  if (el && G.deadline) { const n = Math.max(0, Math.ceil(left / 1000)); el.textContent = Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); el.classList.toggle('low', n <= 10); }
+  if (G.phase === 'write' && left <= 0 && S.timedOut !== G.deadline) { S.timedOut = G.deadline; if (!wrote(S.uid)) handInDraft(); }
+  if (!isHost()) return;
+  const ids = players();
+  if (!ids.length) return;
+  // the pause lets half-finished lines arrive from other phones first
+  if (G.phase === 'write' && (ids.every(wrote) || (left < -2500 && ids.some(wrote)))) collect();
+  else if (G.phase === 'vote' && (ids.every(locked) || left < -1500)) reveal();
+}
+setInterval(tick, 500);
 function logRound() {
   const G = S.G;
   db.ref(ROOT + 'answers/' + S.room + '-' + G.gid + '-r' + G.round).set(H.roundRecord(G.gid, G.round, poem(), G, players().length)).catch(() => {});
@@ -157,7 +176,7 @@ function next() {
   const G = S.G; logRound();
   if (G.round >= G.totalRounds) return writeGame({ phase: 'final' });
   markPlayed(G.order[G.round]);
-  writeGame({ phase: 'write', round: G.round + 1, poemId: G.order[G.round], options: [], truthers: [], results: null });
+  writeGame({ phase: 'write', deadline: until(R.writeSecs), round: G.round + 1, poemId: G.order[G.round], options: [], truthers: [], results: null });
 }
 function endNow() { logRound(); writeGame({ phase: 'final' }); }
 function playAgain() { S.confirm = null; writeGame(freshGame()); }
@@ -177,18 +196,17 @@ function submitLie() {
   S.editing = false; S.lieMsg = ''; S.draft = ''; S.oddOk = '';
   savePlayer({ lieR: key(), lie: text });
 }
-const guess = oid => savePlayer({ voteR: key(), vote: oid });
-const favour = oid => savePlayer({ favR: key(), fav: oid });
+function handInDraft() {          // time's up: whatever is written goes in, with no spelling check
+  const text = S.draft.replace(/\s+/g, ' ').trim().slice(0, R.maxLine);
+  if (H.norm(text)) { S.editing = false; S.lieMsg = ''; savePlayer({ lieR: key(), lie: text }); }
+}
+const guess = oid => savePlayer({ voteR: key(), vote: oid, lockR: null });
+const favour = oid => savePlayer({ favR: key(), fav: oid, lockR: null });
+const lockIn = () => savePlayer({ lockR: key() });
 
 /* ---------- Pieces ---------- */
-const R = H.RULES;
 function svg(markup, vb) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', vb); s.setAttribute('aria-hidden', 'true'); s.innerHTML = markup; return s; }
 const seal = () => svg('<path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M4 13l5.500 5.500L20 6"/>', '0 0 24 24');
-const branch = Array.from({ length: 8 }, (_, i) => {           // one side of the laurel wreath, bottom to top
-  const a = (100 + i * 18) * Math.PI / 180, x = 50 + 34 * Math.cos(a), y = 42 + 34 * Math.sin(a), dir = a * 180 / Math.PI + 180;
-  return [-34, 34].map(k => '<ellipse cy="-7" rx="3" ry="7.500" transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + (dir + k).toFixed(0) + ')"/>').join('');
-}).join('');
-const wreath = () => svg('<g fill="currentColor">' + branch + '<g transform="translate(100 0) scale(-1 1)">' + branch + '</g></g>', '2 -6 96 92');
 // Marginalia. Medieval scribes really did draw rabbits fighting snails.
 const INK = 'stroke="#241a12" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
 const FROG = '<path d="M-20 14c-14 2-16-10-6-16l8-4M20 14c14 2 16-10 6-16l-8-4"/><path d="M-18 12c-4-18 6-28 18-28s22 10 18 28c-10 6-26 6-36 0z"/><circle cx="-10" cy="-16" r="6"/><circle cx="10" cy="-16" r="6"/><circle cx="-10" cy="-16" r="2" fill="#241a12"/><circle cx="10" cy="-16" r="2" fill="#241a12"/><path d="M-9-4c6 5 12 5 18 0" fill="none"/>';
@@ -201,9 +219,13 @@ const creature = () => { const c = CREATURES[(S.G.round - 1) % 3]; return h('div
 const capped = t => [h('b', { class: 'cap', text: t[0] }), t.slice(1)];
 const verse = (two, cls) => h('p', { class: 'verse' + (cls ? ' ' + cls : '') }, two.map(l => h('span', null, /drop/.test(cls) ? capped(l) : l)));
 const opening = () => [poem().s ? h('p', { class: 'setting', text: poem().s }) : null, verse([poem().p + '\u00a0…'], 'lead drop')];
+// A halo: a gold ring seen from below, with rays
+const halo = () => svg('<ellipse cx="50" cy="46" rx="34" ry="13" fill="none" stroke="currentColor" stroke-width="9"/><path d="M50 22V8M27 26L18 14M73 26l9-12M10 36L-2 29M90 36l12-7" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>', '-6 2 112 64');
+const haloSmall = () => svg('<ellipse cx="14" cy="15" rx="11" ry="4.500" fill="none" stroke="currentColor" stroke-width="3.200"/><path d="M14 6V2M7 7.500L5 4M21 7.500L23 4" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/>', '0 0 28 21');
 const list = ids => { const n = ids.map(nameOf); return n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1]; };
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 const roundLine = () => h('div', { class: 'rnd', text: 'Round ' + S.G.round + ' of ' + S.G.totalRounds });
+const timeBar = () => h('div', { class: 'bar' }, roundLine(), creature(), h('div', { class: 'clock' }, h('span', { id: 'timer', role: 'timer' }), isHost() ? h('button', { class: 'more', onclick: addTime, text: '+30s' }) : null));
 function nameField() {
   return [h('label', { for: 'nick', text: 'Your name' }),
     h('input', { type: 'text', id: 'nick', maxlength: '16', autocomplete: 'nickname', value: S.nick, oninput: e => { S.nick = e.target.value; } })];
@@ -220,7 +242,8 @@ const howTo = () => h('div', { class: 'sheet' }, h('h3', { text: 'How to play' }
   h('li', null, 'Forge the ending. Sound holy, sound odd, or both.'),
   h('li', null, 'Read everyone\'s endings, with the real one hidden among them. Mark the one you think is real, and the one you like best.'),
   h('li', null, 'Spot the real ending for ' + R.truthPoints + ' points. Earn ' + R.foolPoints + ' for each player you fool, and ' + R.favPoints + ' for each player who likes yours best.'),
-  h('li', null, 'The ending with the most favourite votes is canonised.'),
+  h('li', null, 'You have ' + R.writeSecs + ' seconds to write and ' + R.voteSecs + ' to vote. The game moves on as soon as everyone is in, and the host can add time.'),
+  h('li', null, 'At the end, whoever won the most favourite votes is made a saint.'),
   h('li', null, 'If you know the verse and write the real ending, you get ' + R.truthPoints + ' points and only vote for a favourite.')));
 
 /* ---------- Views ---------- */
@@ -230,7 +253,7 @@ function vHome() {
   const code = h('input', { type: 'text', id: 'code', maxlength: '4', autocomplete: 'off', autocapitalize: 'characters', value: S.codeIn, placeholder: 'ABCD',
     oninput: e => { S.codeIn = e.target.value; }, onkeydown: e => { if (e.key === 'Enter') joinRoom(S.codeIn); } });
   return [h('div', { class: 'scene' }, h('section', { class: 'sheet title' }, h('h1', { 'aria-label': 'Duperonomy' }, h('b', { class: 'cap', text: 'D' }), 'uperonomy'),
-      h('p', { text: 'Half of a real Bible verse. You forge the rest. The true ending is often the strangest.' }))),
+      h('p', { text: 'You get the start of a real Bible verse. Make up the rest and fool your friends.' }))),
     h('div', { class: 'sheet' }, invited ? h('h2', { text: 'You\'re invited to room ' + invited }) : null, nameField(), h('div', { class: 'gap' }),
       h('div', { class: 'duo' }, h('div', null, h('label', { for: 'code', text: 'Room code' }), code), h('button', { class: 'btn', onclick: () => joinRoom(S.codeIn), disabled: S.busy || null, text: 'Join' })),
       h('div', { class: 'gap' }), invited ? null : h('button', { class: 'btn wide ghost', onclick: hostRoom, disabled: S.busy || null, text: 'Start a new room' }),
@@ -262,21 +285,20 @@ function vLobby() {
 }
 function vWrite() {
   const p = me(), done = joined() && wrote(S.uid), out = [];
-  if (!joined()) out.push(h('div', { class: 'sheet' }, creature(), roundLine(), opening()), joinSheet('A game is under way. Join in.'));
+  if (!joined()) out.push(h('div', { class: 'sheet' }, timeBar(), opening()), joinSheet('A game is under way. Join in.'));
   else if (!done || S.editing) {
     const ta = h('textarea', { id: 'line0', class: 'quillin', rows: '4', maxlength: String(R.maxLine), autocapitalize: 'sentences', spellcheck: 'true', enterkeyhint: 'done', 'aria-label': 'Your ending', placeholder: 'And it came to pass…',
       oninput: e => { S.draft = e.target.value.replace(/\n/g, ' '); }, onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); submitLie(); } } });
     ta.value = S.draft;
-    out.push(h('div', { class: 'scene writing' }, h('div', { class: 'sheet' }, creature(), roundLine(), opening(), h('div', { class: 'gap' }),
+    out.push(h('div', { class: 'scene writing' }, h('div', { class: 'sheet' }, timeBar(), opening(), h('div', { class: 'gap' }),
       ta, h('p', { class: 'msg', 'data-role': 'liemsg', 'aria-live': 'polite' }),
       h('button', { class: 'btn wide', onclick: submitLie, text: 'Hand in my ending' }),
       h('p', { class: 'muted small', style: 'margin:10px 0 0', text: 'The first capital and any final full stop are tidied for everyone, so they won\'t give you away.' }))));
   } else {
-    out.push(h('div', { class: 'scene writing' }, h('div', { class: 'sheet' }, creature(), roundLine(), opening(), verse(H.tidy([p.lie]), 'lead mine'), h('div', { class: 'gap' }),
-      h('button', { class: 'btn ghost', onclick: () => { S.editing = true; S.draft = p.lie; paint(true); }, text: 'Change my ending' }))));
+    out.push(h('div', { class: 'scene writing' }, h('div', { class: 'sheet' }, timeBar(), opening(), verse(H.tidy([p.lie]), 'lead mine'), h('div', { class: 'gap' }),
+      h('button', { class: 'btn ghost', onclick: () => { S.editing = true; S.draft = p.lie; savePlayer({ lieR: null, lie: null }); }, text: 'Change my ending' }))));
   }
   out.push(h('div', { class: 'sheet' }, h('h3', { text: 'Handed in' }), rosterBox('lies')));
-  if (isHost()) out.push(hostBar('Show the endings', collect));
   return out;
 }
 function vVote() {
@@ -285,24 +307,23 @@ function vVote() {
   const opt = o => {
     const own = o.authors.includes(S.uid);
     return h('div', { class: 'opt', 'data-oid': o.oid }, verse(o.lines), own ? h('p', { class: 'own', text: 'Yours' }) : !joined() ? null
-      : h('div', { class: 'picks', style: knew ? 'grid-template-columns:1fr' : null }, knew ? null : pick(o, 'real', mine === o.oid, guess, 'The real one', seal), pick(o, 'fav', fav === o.oid, favour, 'My favourite', wreath)));
+      : h('div', { class: 'picks', style: knew ? 'grid-template-columns:1fr' : null }, knew ? null : pick(o, 'real', mine === o.oid, guess, 'The real one', seal), pick(o, 'fav', fav === o.oid, favour, 'My favourite', haloSmall)));
   };
-  const out = [h('div', { class: 'sheet' }, creature(), roundLine(), opening(),
+  const out = [h('div', { class: 'sheet' }, timeBar(), opening(),
     knew ? h('div', { class: 'note', text: 'You wrote the real ending. That\'s ' + R.truthPoints + ' points, and you only need to pick a favourite.' }) : null)];
   out.push(h('div', { class: 'sheet' }, h('h3', { text: !joined() ? 'The endings' : knew ? 'Pick your favourite' : 'Pick the real one and your favourite' }), knew || !joined() ? null : h('p', { class: 'muted small', text: 'They can be the same one.' }), G.options.map(opt)));
   if (!joined()) out.push(joinSheet('Join now and you can vote this round.'));
-  out.push(h('div', { class: 'sheet' }, h('h3', { text: 'Voted' }), rosterBox('votes')));
-  if (isHost()) out.push(hostBar('Reveal the truth', reveal));
+  out.push(h('div', { class: 'sheet' }, h('h3', { text: 'Locked in' }), rosterBox('votes')));
+  if (joined()) out.push(h('div', { class: 'hostbar' }, h('button', { class: 'btn wide', disabled: !voted(S.uid) || locked(S.uid) || null, onclick: lockIn,
+    text: locked(S.uid) ? 'Locked in. Tap a choice to change it' : voted(S.uid) ? 'Lock in my votes' : knew ? 'Pick your favourite' : 'Pick the real one and a favourite' })));
   return out;
 }
 function vReveal() {
   const G = S.G, p = poem(), res = G.results, rowOf = {}; res.rows.forEach(r => { rowOf[r.oid] = r; });
-  const truth = G.options.find(o => o.kind === 'truth'), win = G.options.filter(o => res.laureates.includes(o.oid));
+  const truth = G.options.find(o => o.kind === 'truth');
   const by = o => o.kind === 'truth' ? p.ref : o.kind === 'house' ? 'the serpent' : list(o.authors);
-  const out = [h('div', { class: 'sheet' }, creature(), roundLine(), verse([p.p], 'lead drop'), verse(truth.lines, 'lead real'),
+  const out = [h('div', { class: 'sheet' }, h('div', { class: 'bar' }, roundLine(), creature()), verse([p.p], 'lead drop'), verse(truth.lines, 'lead real'),
     h('p', { class: 'attrib', text: p.ref + ', King James Version' }), p.n ? h('p', { class: 'note', text: p.n }) : null)];
-  if (win.length) out.push(h('div', { class: 'sheet laureate' }, wreath(), h('div', { text: win.length > 1 ? 'Jointly canonised' : 'Canonised this round' }),
-    h('h2', { text: win.map(by).join(' and ').replace(/^t/, 'T') }), h('div', { class: 'muted', text: plural(rowOf[win[0].oid].fans.length, 'favourite vote') + (win.length > 1 ? ' each' : '') }), win.length === 1 ? verse(win[0].lines) : null));
   const card = o => {
     const r = rowOf[o.oid], bits = [];
     if (r.writers.length) bits.push('Written from memory by ' + list(r.writers) + '.');
@@ -327,8 +348,11 @@ function vFinal() {
   const G = S.G, sc = G.scores || {}, ids = players(), top = Math.max(0, ...ids.map(id => sc[id] || 0)), winners = ids.filter(id => (sc[id] || 0) === top), aw = H.awards(G.stats);
   const award = (label, a, unit) => a ? [h('dt', { text: label }), h('dd', { text: list(a.ids) + ', ' + unit(a.value) + (a.ids.length > 1 ? ' each' : '') })] : null;
   return [h('div', { class: 'scene' }, h('div', { class: 'sheet title' }, h('h1', { class: 'winner', text: list(winners) + (winners.length > 1 ? ' tie' : ' wins') }), h('p', { text: 'With ' + plural(top, 'point') + (winners.length > 1 ? ' each.' : '.') }))),
+    aw.laureate ? h('div', { class: 'sheet laureate' }, halo(), h('div', { text: 'Canonised, with ' + plural(aw.laureate.value, 'favourite vote') + (aw.laureate.ids.length > 1 ? ' each' : '') }),
+      h('h2', { text: aw.laureate.ids.map(id => 'Saint ' + nameOf(id)).join(' and ') })) : null,
+    G.best ? h('div', { class: 'sheet' }, h('h3', { text: 'Best-loved ending' }), verse([PBY[G.best.id].p], 'before'), verse(G.best.lines, 'mine'), h('p', { class: 'muted', style: 'margin:8px 0 0', text: 'By ' + list(G.best.authors) + ', with ' + plural(G.best.n, 'favourite vote') })) : null,
     h('div', { class: 'sheet' }, h('h3', { text: 'Final scores' }), standings(),
-      h('dl', { class: 'awards' }, award('Most often canonised', aw.laureate, n => plural(n, 'round')), award('Falsest prophet', aw.forger, n => 'fooled ' + plural(n, 'believer')), award('Best Bible scholar', aw.scholar, n => 'spotted ' + plural(n, 'real verse')))),
+      h('dl', { class: 'awards' }, award('Falsest prophet', aw.forger, n => 'fooled ' + plural(n, 'believer')), award('Best Bible scholar', aw.scholar, n => 'spotted ' + plural(n, 'real verse')))),
     isHost() ? hostBar('Play again', playAgain) : h('div', { class: 'sheet' }, h('p', { style: 'margin:0', text: 'Waiting for ' + nameOf(G.hostId) + ' to start another game.' }))];
 }
 const vMessage = (title, body) => [h('div', { class: 'sheet' }, h('h2', { text: title }), h('p', { class: 'muted', text: body }))];
@@ -337,7 +361,7 @@ const vMessage = (title, body) => [h('div', { class: 'sheet' }, h('h2', { text: 
 let lastKey = '', toastFor = '';
 function viewKey() {
   const G = S.G, p = me();
-  return [S.ready, S.room, S.busy, G && [G.phase, G.round, G.gid, G.hostId], joined(), p && [p.lieR, p.lie, p.voteR, p.vote, p.favR, p.fav], S.editing, S.rounds, S.rude, S.confirm, S.notice,
+  return [S.ready, S.room, S.busy, G && [G.phase, G.round, G.gid, G.hostId], joined(), p && [p.lieR, p.lie, p.voteR, p.vote, p.favR, p.fav, p.lockR], S.editing, S.rounds, S.rude, S.confirm, S.notice,
     G && G.phase === 'lobby' && Object.keys(S.played).length, G && G.phase === 'final' && players().join()].join('|');
 }
 function paint(force) {
@@ -352,7 +376,7 @@ function build() {
   else if (!S.G) v = vMessage('Loading the room…', '');
   else v = { lobby: vLobby, write: vWrite, vote: vVote, reveal: vReveal, final: vFinal }[S.G.phase]?.() || vHome();
   const focusId = document.activeElement && document.activeElement.id;
-  app.replaceChildren(...v);
+  app.replaceChildren(...v.filter(Boolean)); tick();
   if (focusId && focusId !== 'notedraft') { const el = $(focusId); if (el) { el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); } }
 
   const f = [];
@@ -387,13 +411,10 @@ function dyn() {
   fill('lobby', null);
   if (G) {
     fill('lies', (p, id) => wrote(id));
-    fill('votes', (p, id) => voted(id));
+    fill('votes', (p, id) => locked(id));
   }
   const btn = document.querySelector('[data-role="hostbtn"]');
   if (btn && G) {
-    const count = (fn, label, done) => { const n = ids.filter(fn).length; btn.textContent = n < ids.length ? label + ' (' + n + ' of ' + ids.length + ' ' + done + ')' : label; };
-    if (G.phase === 'write') { count(wrote, 'Show the endings', 'in'); btn.disabled = !ids.some(wrote); }
-    if (G.phase === 'vote') count(voted, 'Reveal the truth', 'voted');
     if (G.phase === 'lobby') btn.disabled = ids.length < 2;
   }
   const msg = document.querySelector('[data-role="liemsg"]'); if (msg) msg.textContent = S.lieMsg;
@@ -449,6 +470,7 @@ paint();
 firebase.auth().onAuthStateChanged(async u => {
   if (!u) return firebase.auth().signInAnonymously().catch(e => { S.notice = 'Could not sign in: ' + e.message; paint(true); });
   S.uid = u.uid;
+  db.ref('.info/serverTimeOffset').on('value', s => { clockGap = s.val() || 0; }, () => {});
   db.ref(ROOT + 'played').on('value', s => { S.played = s.val() || {}; paint(); }, () => {});
   const invited = (location.hash.slice(1).match(/^[A-Za-z]{4}$/) || [''])[0].toUpperCase(), back = invited || store.get('room', '');
   if (back) try {                                 // come straight back after a reload or a locked phone

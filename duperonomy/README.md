@@ -6,7 +6,7 @@ Same rules and points as Stanza and Deliver (3 for the truth, 2 per player foole
 
 - One ending of up to 160 characters, not two lines.
 - Many verses have a line setting the scene.
-- The house is "the serpent", and the favourite is "canonised".
+- The house is "the serpent". At the end, whoever won the most favourite votes is canonised as a saint.
 - No quota of terrible ones.
 - 19 rude verses, which the host can leave out in the lobby.
 
