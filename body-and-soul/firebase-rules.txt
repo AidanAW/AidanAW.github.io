@@ -21,5 +21,7 @@
             }
           }
         }
-      }
+      },
+      "notes": { ".read": true, "$id": { ".write": "auth != null && !data.exists() && newData.exists()", ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 1000" } },
+      "logs": { ".read": true, "$id": { ".write": "auth != null && newData.exists()", ".validate": "newData.isString() && newData.val().length < 100000" } }
     }

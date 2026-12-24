@@ -148,17 +148,17 @@ const RITUALS = {
     uses: (G, r, who) => (r.s === 0 && who === B && beside(G, B, 'Observatory', 'telescope') ? [{ k: 'look', label: 'Look at the stars' }] : r.s === 1 && who === O && inRoom(G, G.soul, r.d.to) && touching(G, G.soul).length ? [{ k: 'in', label: 'Step into the furniture', blobs: 1 }] : []),
     use(G, r) { r.s++; } },
   book: { name: 'The right book', icons: ['book'], set(G, r) { const t = shuffle(G, ['Dust to Dust', 'The Quiet House', 'A Second Key', 'Mrs Vane’s Hands', 'What the Bell Said', 'Under the Stairs']).slice(0, 4); r.d = { books: t, want: Math.floor(rnd(G) * 4) }; },
-    lines: r => [[O, 'Read the name on the chapel altar. Only you can.'], [B, 'Find that book on the library shelves.']],
+    lines: (r, eye) => [[O, !r.s ? 'Read the name on the chapel altar. Only you can.' : eye === B ? 'Read the name on the altar. Ask them what it said.' : `The altar says “${r.d.books[r.d.want]}”.`], [B, 'Find that book on the library shelves.']],
     uses: (G, r, who) => (r.s === 0 && who === O && beside(G, O, 'Chapel', 'altar') ? [{ k: 'read', label: 'Read the altar' }] : r.s === 1 && who === B && beside(G, B, 'Library', 'shelf') ? [{ k: 'book', label: 'Take a book', choose: r.d.books }] : []),
-    use(G, r, who, a) { if (r.s === 0) { r.s = 1; G.say.soul = `The altar says “${r.d.books[r.d.want]}”. Tell the body.`; G.say.body = 'The soul has read something on the altar. Ask.'; return; }
-      if (a.arg === r.d.want) r.s = 2; else { G.say.body = 'Wrong book. Something hisses. Ask the soul again.'; G.say.soul = `Wrong book. The altar said “${r.d.books[r.d.want]}”.`; curse(G, 1); } } },
-  dinner: { name: 'Dinner for three', icons: ['plate'], lines: () => [['both', 'Both be in the dining room.'], ['ghost', 'It must end its move in there too, without catching anyone. A distraction by the door helps.']], uses: () => [],
+    use(G, r, who, a) { if (r.s === 0) { r.s = 1; G.say.soul = `The altar says “${r.d.books[r.d.want]}”. Tell the body. It’s on the ritual card if you forget.`; G.say.body = 'The soul has read something on the altar. Ask.'; return; }
+      if (a.arg === r.d.want) r.s = 2; else { G.scream = 1; G.say.body = 'Wrong book! It screams, and the ghost hears.'; G.say.soul = `Wrong book! The altar said “${r.d.books[r.d.want]}”.`; } } },
+  dinner: { name: 'Dinner for three', icons: ['plate'], lines: () => [['both', 'Both be in the dining room.'], ['ghost', 'It must end its move in there too, without catching anyone. A distraction in there will hold it.']], uses: () => [],
     check(G, r, when) { const in2 = inRoom(G, G.body, 'Dining room') && inRoom(G, G.soul, 'Dining room'); r.s = in2 ? 1 : 0; if (when === 'ghost' && in2 && inRoom(G, G.ghost, 'Dining room')) r.s = 2; } },
   lights: { name: 'Three lights', icons: ['candle'], set(G, r) { r.d = { rooms: shuffle(G, NAMES).slice(0, 3), lit: [] }; }, lines: r => r.d.rooms.map(n => [B, `Light a candle in the ${low(n)}.`, r.d.lit.includes(n)]),
     uses: (G, r, who) => { const t = who === B && roomOf(G, G.body); return t && r.d.rooms.includes(t.n) && !r.d.lit.includes(t.n) ? [{ k: 'light', label: 'Light a candle here', matches: 1 }] : []; },
     use(G, r) { const n = roomOf(G, G.body).n; r.d.lit.push(n); G.glow.push([...G.body]); if (r.d.lit.length === 3) r.s = 3; }, end: 3 },
   whispers: { name: 'Whispers in the walls', icons: ['whisper'], set(G, r) { const t = shuffle(G, Object.values(G.T).filter(t => !t.n && !t.arm)).slice(0, 3); r.d = { at: t.map(t => { const f = [0, 2, 6, 8]; return sq(t, pick(G, f)); }), n: 0 }; r.d.of = r.d.at.length; },
-    lines: r => [[O, `Drift into the walls and gather ${r.d.of} whispers.` + (r.d.n ? ` ${r.d.n} so far.` : '')]], uses: () => [],
+    lines: r => [[O, `Drift into the walls and gather ${r.d.of} whispers.` + (r.d.n ? ` ${r.d.n} so far.` : '')]], uses: () => [], count: r => `${r.d.n}/${r.d.of}`,
     check(G, r) { const n = r.d.at.length; r.d.at = r.d.at.filter(p => !same(p, G.soul)); if (r.d.at.length < n) { r.d.n++; G.say.soul = 'You caught a whisper.'; } if (!r.d.at.length) r.s = 1; } },
 };
 const LAST = {
@@ -167,7 +167,7 @@ const LAST = {
     uses: (G, r, who) => (r.s >= 1 && who === B && inRoom(G, G.body, 'Crypt') && same(G.body, G.soul) ? [{ k: 'end', label: 'Exorcise it for good', matches: 3 }] : []),
     use(G, r) { if (inRoom(G, G.ghost, 'Crypt')) r.s = 3; else G.say = { body: 'Nothing happens. The ghost wasn’t here.', soul: 'Wasted. The ghost wasn’t in the crypt.' }; },
     check(G, r) { if (r.s < 3) r.s = lies(G, 'bones', 'Crypt') ? (inRoom(G, G.ghost, 'Crypt') ? 2 : 1) : 0; } },
-  home: { name: 'Back in your body', icons: ['candle', 'reflect'], set(G, r) { r.d = { lit: 0 }; },
+  home: { name: 'Back in your body', icons: ['candle', 'reflect'], count: r => (r.s ? '' : `${r.d.lit}/3 candles`), set(G, r) { r.d = { lit: 0 }; },
     lines: r => [[B, `Light 3 candles beside the coffin.` + (r.d.lit && r.s === 0 ? ` ${r.d.lit} lit.` : '')], ['both', 'End your turn on the same square in the crypt.'], ['ghost', 'If it doesn’t catch you before its move is over, you’re whole again.']],
     uses: (G, r, who) => (r.s === 0 && who === B && inRoom(G, G.body, 'Crypt') && !G.glow.some(p => same(p, G.body)) ? [{ k: 'light', label: 'Light a coffin candle', matches: 1 }] : []),
     use(G, r) { r.d.lit++; G.glow.push([...G.body]); if (r.d.lit === 3) r.s = 1; },
@@ -193,22 +193,21 @@ function start(o = {}) {
 
 /* ---------- Planning a move ---------- */
 const step1 = (G, who) => ((held(G, who) || {}).heavy ? 2 : 1);
-// the soul gives way when the body pulls the tether tight
-function follow(G, soul, body) { const out = []; const see = tether(body, soul) > TETHER && spotted(G); while (tether(body, soul) > TETHER) { const a = drift(G, soul, p => !(see && same(p, G.ghost))), w = k(body) in a.dist ? a : drift(G, soul); soul = route(w, body)[0]; out.push(soul); } return out; }
+// Nobody gets dragged: a move that would overstretch the tether can't be made. The other one has to come closer first.
 function plan(G, who, to, door) {
   const end = door ? door.at : to, me = G[who], h = held(G, who), solid = h && h.solid, see = spotted(G), each = step1(G, who);
-  const near6 = p => who === B || tether(p, G.body) <= TETHER, clear = p => !(see && same(p, G.ghost));
+  const near6 = p => tether(p, G[other(who)]) <= TETHER, clear = p => !(see && same(p, G.ghost));
   const go = ok => (who === B || (solid && !inWall(G)) ? walk(G, me, 999, ok) : drift(G, me, ok)), has = r => k(end) in r.dist;
   if (!door && same(end, me)) return { none: true };
   if (who === O && !door && isFurn(G, end)) return { no: 'You can drift through furniture, but not stop on it.' };
   let r = go(p => near6(p) && clear(p)), taut = false, risky = false; if (!has(r)) { r = go(clear); taut = has(r); if (!taut) { r = go(() => true); risky = has(r); } }
   if (!has(r)) return { no: solid && has(drift(G, me)) ? `You can’t take ${h.name} through walls.` : 'You can’t get there from here.' };
-  const path = route(r, end), n = path.length; let soul = G.soul, pulled = 0; if (who === B) for (const p of path) { const f = follow(G, soul, p); pulled += f.length; if (f.length) soul = f[f.length - 1]; }
-  const cost = n * each + pulled + (door ? 1 : 0), t = who === B ? tether(end, soul) : tether(G.body, end), bits = []; let bad = false;
+  const path = route(r, end), n = path.length, pal = other(who);
+  const cost = n * each + (door ? 1 : 0), t = tether(end, G[pal]), bits = []; let bad = false;
   if (risky) { bad = true; bits.push(who === B ? 'The soul can see the ghost in the way.' : 'The ghost is in the way.'); }
   if (cost > G.actions) { bad = true; bits.push(`You only have ${plural(G.actions, 'action')} left.`); } else bits.push(`Leaves ${plural(G.actions - cost, 'action')}.`);
-  if (taut) { bad = true; bits.push(t > TETHER ? `The tether would be ${t}, and it stops at ${TETHER}.` : `The way there stretches the tether past ${TETHER}.`); }
-  else bits.push(pulled ? `The tether pulls the soul along ${plural(pulled, 'square')}, 1 action each.` : `Tether goes from ${tether(G.body, G.soul)} to ${t}.`);
+  if (taut) { bad = true; bits.push(t > TETHER ? `The tether would be ${t}, and it stops at ${TETHER}. The ${pal} needs to come ${plural(t - TETHER, 'square')} closer first.` : `The way there stretches the tether past ${TETHER}. The ${pal} needs to come closer first.`); }
+  else bits.push(`Tether goes from ${tether(G.body, G.soul)} to ${t}.`);
   if (each > 1) bits.push(`Carrying ${h.name} costs 2 a step.`);
   if (who === B) { const eye = sight(G, B), c = path.map(p => roomOf(G, p)).find(u => u && u !== roomOf(G, me) && G.cursed.includes(u.c + ',' + u.r) && eye.has(k(sq(u, 4)))); if (c) bits.push(`The ${low(c.n)} is cursed: 1 in 2 it wakes the ghost.`); }
   if (who === O && !isOpen(G, end)) bits.push(`Inside a wall you only see ${INWALL} squares.`);
@@ -234,6 +233,9 @@ function options(G, who) {
 const landing = (G, p) => { const w = drift(G, p).dist; return Object.keys(w).filter(s => w[s] > 0).sort((a, b) => w[a] - w[b]).map(unk).find(q => isOpen(G, q) && !isFurn(G, q) && !same(q, G.ghost)); };
 // where something put down ends up: never in a wall or on furniture, where nobody could pick it up again
 const settle = (G, p) => (isOpen(G, p) && !isFurn(G, p) ? [...p] : landing(G, p));
+// Who the ghost goes for on a roll: the body, or the soul if only the soul is in reach. A distraction wins if it's closer than that.
+function target(G, roll) { const w = walk(G, G.ghost), D = p => w.dist[k(p)] ?? 99, soul = roll != null && D(G.soul) <= roll && D(G.body) > roll, to = soul ? G.soul : G.body;
+  return G.lure && D(G.lure.at) < D(to) ? { why: 'lure', to: G.lure.at, d: D(G.lure.at), w } : { why: soul ? O : B, to, d: D(to), w }; }
 const throwable = G => Object.keys(walk(G, G.body, THROW).dist).filter(s => s !== k(G.body));
 
 /* ---------- Doing things ---------- */
@@ -246,10 +248,20 @@ function run(G0, cmd) {
   const pay = n => { if (G.actions < n) NO('Not enough actions left.'); G.actions -= n; };
   const spend = o => { if (G.matches < (o.matches || 0)) NO('Not enough matches.'); if (G.blobs < (o.blobs || 0)) NO('Not enough ectoplasm.'); G.matches -= o.matches || 0; G.blobs -= o.blobs || 0; };
   const den = () => { const c = free(G, 'Crypt'), a = walk(G, G.body).dist, b = walk(G, G.soul).dist, d = p => Math.min(a[k(p)] ?? 99, b[k(p)] ?? 99); G.ghost = c.sort((x, y) => d(y) - d(x))[0]; G.seen = null; };
-  const caught = who => { G.nerve--; G.caught++; G.hit = who; f('caught', { who }); den(); G.lure = null; const m = `The ghost caught the ${who}! You lose 1 nerve, and it goes back to the crypt.`; G.say = { body: m, soul: m }; if (G.nerve <= 0) G.over = 'lost'; f('den'); };
+  const caught = who => { G.nerve--; G.caught++; G.hit = who; G.end = (roomOf(G, G[who]) || {}).n || ''; f('caught', { who }); den(); G.lure = null; const m = `The ghost caught the ${who}! You lose 1 nerve, and it goes back to the crypt.`; G.say = { body: m, soul: m }; if (G.nerve <= 0) { G.over = 'lost'; G.end = { who, room: G.end }; } else delete G.end; f('den'); };
   const check = when => { if (G.over) return; for (const r of live(G)) { const d = defOf(r), was = r.s; if (d.check) d.check(G, r, when); if (r.s >= goal(r)) { r.done = true; if (r === G.last) { G.over = 'won'; f('won'); return; }
       drop3(G); curse(G, 2); const m = `${d.name}: done! 3 matches fell somewhere in the ${low(G.boxIn)}, and 2 rooms are newly cursed.`; delete G.boxIn; G.say = { body: m, soul: m }; f('ritual', { id: r.id }); } else if (r.s > was) f('progress', { id: r.id }); }
     if (!G.last && G.rituals.every(r => r.done)) { G.last = { id: G.lastId, s: 0, d: null, done: false }; if (LAST[G.lastId].set) LAST[G.lastId].set(G, G.last); const m = `All three are done. The last ritual: ${low(LAST[G.lastId].name)}.`; G.say = { body: m, soul: m }; f('last'); check(when); } };
+  // doom: this move ends in a catch, so both players get to watch it come. grand: the last roll of the last ritual.
+  const ghostMove = extra => {
+    const roll = pick(G, LEVELS[G.level].die), t = target(G, roll), from = [...G.ghost], saw = spotted(G), path = t.d < 99 ? route(t.w, t.to).slice(0, roll) : [], end = path.findIndex(p => same(p, G.body) || same(p, G.soul)), doom = end >= 0, steps = doom ? path.slice(0, end + 1) : path, prey = doom ? (same(path[end], G.body) ? B : O) : null;
+    const name = { body: 'the body', soul: 'you', lure: 'the distraction' }[t.why], stay = t.why === 'lure' && !path.length;
+    G.say = { body: doom ? 'It’s coming!' : 'The ghost is moving. You can’t see it.', soul: doom ? 'It’s coming!' : saw ? (stay ? 'The distraction is holding it.' : `It rolled a ${roll} and is going for ${name}.`) : 'The ghost is moving, out of your sight.' }; f('roll', { n: roll, saw, doom, prey, extra: !!extra, grand: !!G.last && G.last.id === 'home' && G.last.s === 2 });
+    steps.forEach((p, i) => { G.ghost = p; f('gstep', { p, i, doom, prey, left: steps.length - 1 - i }); check('gstep'); });
+    if (roll % 2 === 0 && !same(from, G.ghost)) { G.trail.push(from); if (G.trail.length > 3) G.trail.shift(); }
+    if (doom) caught(prey); else G.say = { body: 'The ghost has moved. Ask the soul where it is.', soul: !spotted(G) ? 'The ghost has moved, but you can’t see it.' : stay ? 'The distraction held the ghost.' : `The ghost rolled a ${roll} and went for ${name}.` };
+    check('ghost');
+  };
   const wake = t => { G.cursed = G.cursed.filter(i => i !== t.c + ',' + t.r); const c = sq(t, 4), up = rnd(G) < .5; if (up) G.ghost = c; const eye = sight(G, O).has(k(c));
     G.say = { body: 'The marks burn away. Something may have woken. Ask the soul.', soul: eye ? (up ? `It woke up! The ghost is in the ${low(t.n)}.` : 'A curse broke, and nothing came.') : 'A curse just broke, but you can’t see that room.' }; f('wake', { at: c }); };
   try {
@@ -262,15 +274,13 @@ function run(G0, cmd) {
       for (let i = 0; i < P.path.length; i++) {
         const p = P.path[i];
         if (spotted(G) && P.path.slice(i).some(q => same(q, G.ghost))) { G.say[who] = who === B ? 'You stop short. The soul has spotted the ghost ahead.' : 'You stop short. The ghost is ahead.'; stop = true; break; }
-        const pulls = who === B ? follow(G, G.soul, p) : []; if (G.actions < each + pulls.length) { stop = true; break; }
-        G.actions -= each + pulls.length; G[who] = p;
-        for (const q of pulls) { const c = held(G, O); if (c && c.solid && !joined(G, G.soul, q)) { G.items[c.id] = settle(G, G.soul); G.hold.soul = null; G.say.soul = `The tether tore ${c.name} from your hands.`; } G.soul = q; }
-        const ev = { who, p, i, left: P.path.slice(i + 1), drag: pulls.length ? G.soul : null };
-        if (pulls.length && !G.say.soul) G.say.soul = 'The tether is pulling you along.';
+        if (G.actions < each) { stop = true; break; }
+        G.actions -= each; G[who] = p;
+        const hit = isOpen(G, p) && same(p, G.ghost) ? who : null, ev = { who, p, i, left: P.path.slice(i + 1), doom: !!hit };
         if (who === O) { const n = G.trail.length; G.trail = G.trail.filter(b => !same(b, p)); if (G.trail.length < n) { G.blobs++; ev.got = 'blob'; } }
         else { const n = G.boxes.length; G.boxes = G.boxes.filter(b => !same(b, p)); if (G.boxes.length < n) { G.matches += 3; ev.got = 'matches'; } }
         f('step', ev); check('step');
-        const hit = isOpen(G, p) && same(p, G.ghost) ? who : pulls.length && isOpen(G, G.soul) && same(G.soul, G.ghost) ? O : null; if (hit) { caught(hit); stop = true; break; }
+        if (hit) { caught(hit); stop = true; break; }
         const rm = roomOf(G, p); if (rm && rm !== last && G.cursed.includes(rm.c + ',' + rm.r)) { wake(rm); check('step'); stop = true; break; } last = rm;
       }
       if (door && !stop && !G.over) { pay(1); G.known.push(door.to); const t = G.T[door.to], nm = t.n ? `the ${low(t.n)}` : 'another corridor'; G.say = { [who]: `You found ${nm}.`, [other(who)]: `The ${who} found ${nm}.` };
@@ -288,27 +298,22 @@ function run(G0, cmd) {
       if (o.a === 'pick') { delete G.items[o.id]; G.hold[who] = o.id; const i = ITEMS[o.id]; G.say[who] = `You’re carrying ${i.name}.` + (i.heavy ? ' Each step costs 2.' : i.solid ? ' No walls until you put it down.' : ''); f('pick', { who }); }
       if (o.a === 'drop') { G.items[h.id] = settle(G, G[who]); G.hold[who] = null; f('drop', { who }); }
       if (o.a === 'stove') { G.matches++; f('stove'); }
-      if (o.a === 'use') { const r = o.r < 0 ? G.last : G.rituals[o.r]; defOf(r).use(G, r, who, cmd); f('use', { who, k: o.k }); }
+      if (o.a === 'use') { const r = o.r < 0 ? G.last : G.rituals[o.r]; defOf(r).use(G, r, who, cmd); f('use', { who, k: o.k }); if (G.scream) { delete G.scream; f('scream'); ghostMove(true); } }
       check('do');
     } else if (cmd.c === 'end') {
-      G.say = {}; const die = LEVELS[G.level].die;
+      if (cmd.turn && cmd.turn !== G.turn) NO('That turn has already ended. The ghost has moved.');
+      G.say = {};
       if (G.turn === 1) { G.say = { body: 'Something stirs, far away.', soul: 'The ghost is waking up in the crypt. It moves next turn.' }; f('stir'); }
       else {
-        const roll = pick(G, die), w = walk(G, G.ghost), D = p => w.dist[k(p)] ?? 99, from = [...G.ghost], saw = spotted(G); let to = G.body, why = 'the body';
-        if (D(G.soul) <= roll && D(G.body) > roll) { to = G.soul; why = 'you'; } else if (G.lure && D(G.lure.at) < D(G.body)) { to = G.lure.at; why = 'the distraction'; }
-        G.say = { body: 'The ghost is moving. You can’t see it.', soul: saw ? `It rolled a ${roll} and is going for ${why}.` : 'The ghost is moving, out of your sight.' }; f('roll', { n: roll, saw });
-        const path = D(to) < 99 ? route(w, to).slice(0, roll) : []; let hit = null, i = 0;
-        for (const p of path) { G.ghost = p; f('gstep', { p, i: i++ }); check('gstep'); hit = same(p, G.body) ? B : same(p, G.soul) ? O : null; if (hit) break; }
-        const there = G.lure && same(G.ghost, G.lure.at); if (roll % 2 === 0 && !same(from, G.ghost)) { G.trail.push(from); if (G.trail.length > 3) G.trail.shift(); }
-        if (hit) caught(hit); else G.say = { body: 'The ghost has moved. Ask the soul where it is.', soul: spotted(G) ? `It rolled a ${roll}.` : 'You can’t see the ghost.' };
-        check('ghost'); if (G.lure && (there || --G.lure.turns <= 0)) G.lure = null; check('fade');
+        ghostMove();
+        if (G.lure && --G.lure.turns <= 0) G.lure = null; check('fade');
       }
       if (!G.over) { G.turn++; G.actions = ACTIONS; f('turn'); }
     } else NO('Unknown move.');
   } catch (e) { if (e.rule) return { no: e.message }; throw e; }
   look(G); return { G, frames };
 }
-const card = (G, r) => { const d = defOf(r), n = goal(r); return { id: r.id, name: d.name, icons: d.icons, done: r.done, lines: d.lines(r).map((l, i) => ({ who: l[0], text: l[1], done: r.done || (l.length > 2 ? l[2] : r.s > i) })) }; };
-const api = { SIGHT, INWALL, TETHER, ACTIONS, THROW, LEVELS, ROOMS, NAMES, DECO, EX, ITEMS, RITUALS, LAST, start, run, plan, reach, options, sight, spotted, walk, drift, route, tether, doors, touching, throwable, inWall, isOpen, isFurn, tileAt, roomOf, roomAtDoor, held, card, live, find, sq, k, unk, same, plural, landing, shape };
+const card = (G, r, eye) => { const d = defOf(r), n = goal(r), lines = d.lines(r, eye).map((l, i) => ({ who: l[0], text: l[1], done: r.done || (l.length > 2 ? l[2] : r.s > i) })); return { id: r.id, name: d.name, icons: d.icons, done: r.done, lines, count: (d.count && d.count(r)) || `${lines.filter(l => l.done).length}/${lines.length}` }; };
+const api = { target, SIGHT, INWALL, TETHER, ACTIONS, THROW, LEVELS, ROOMS, NAMES, DECO, EX, ITEMS, RITUALS, LAST, start, run, plan, reach, options, sight, spotted, walk, drift, route, tether, doors, touching, throwable, inWall, isOpen, isFurn, tileAt, roomOf, roomAtDoor, held, card, live, find, sq, k, unk, same, plural, landing, shape };
 if (typeof module !== 'undefined') module.exports = api; root.Rules = api;
 })(typeof window !== 'undefined' ? window : globalThis);

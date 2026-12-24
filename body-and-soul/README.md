@@ -17,7 +17,7 @@ Numbers to tune (sight, tether, actions, ghost die, nerve) are at the top of `js
 
 ## Data
 
-Everything is under `bodysoul/rooms/` in Firebase. The permissions are the `"bodysoul"` block in `../firebase-rules.json`.
+Rooms are under `bodysoul/rooms/` in Firebase. Playtest notes go to `bodysoul/notes/`, and every game's moves to `bodysoul/logs/` (after each turn). `node tests/replay.js log.json` replays a log exactly. If you change `engine.js`, raise `VERSION` in `js/app.js` and the `?v=` numbers in `index.html`. The permissions are the `"bodysoul"` block in `../firebase-rules.json`.
 
 ## Tests
 

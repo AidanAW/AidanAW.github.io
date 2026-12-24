@@ -20,7 +20,7 @@ const btn = (label, fn, cls, o) => h('button', Object.assign({ type: 'button', c
 /* ---------- State ---------- */
 // base is the newest game we know of. G is what's on screen, which lags while things are being acted out.
 const S = { uid: null, room: '', local: false, seat: -1, view: 'body', base: null, G: null, rev: 0, json: '', players: {}, plans: {}, online: true, busy: false, wait: false, err: '', codeIn: '',
-  nick: store.get('name', ''), role: store.get('role', 'body'), level: store.get('level', 'normal'), plan: null, mode: null, where: '', bump: [] };
+  log: store.get('log', null), nick: store.get('name', ''), role: store.get('role', 'body'), level: store.get('level', 'normal'), plan: null, mode: null, where: '', bump: [] };
 Sound.on = store.get('sound', true);
 let off = [], chain = Promise.resolve(), run = 0;
 const ref = p => db.ref(ROOT + S.room + (p ? '/' + p : '')), other = w => (w === 'body' ? 'soul' : 'body'), clean = v => String(v || '').trim().slice(0, 14), link = () => location.origin + location.pathname + '#' + S.room;
@@ -30,7 +30,7 @@ const newGame = (level, host) => Object.assign(R.start({ level, gid: Date.now().
 /* ---------- Changing the game ---------- */
 function send(cmd) {
   if (S.busy || S.wait) return; S.plan = null; S.mode = null; B.home(); const gid = S.base.gid;
-  if (S.local) { const x = R.run(S.base, cmd); if (x.no) { toast(x.no); return paint(); } store.set('local', x.G); return act(x.G, x.frames); }
+  if (S.local) { const x = R.run(S.base, cmd); if (x.no) { toast(x.no); return paint(); } store.set('local', x.G); record(x.G, cmd); return act(x.G, x.frames); }
   S.wait = true; share(); paint(); let no = '';
   ref('game').transaction(cur => { if (!cur) return cur; const was = JSON.parse(cur.json).g; no = ''; if (was.gid !== gid) return undefined; const x = R.run(was, cmd); if (x.no) { no = x.no; return undefined; } return { rev: cur.rev + 1, json: JSON.stringify({ g: x.G, c: cmd }) }; }, undefined, false)
     .then(() => { if (no) toast(no); }).catch(e => { console.error(e); toast('That didn’t reach the other phone. Check your connection and try again.'); }).finally(() => { S.wait = false; paint(); });
@@ -40,18 +40,29 @@ function restart(swap) {
   if (S.local) { store.set('local', g); return fresh(g); }
   ref('game').transaction(cur => (!cur || JSON.parse(cur.json).g.gid !== gid ? undefined : { rev: cur.rev + 1, json: JSON.stringify({ g }) }), undefined, false).catch(e => { console.error(e); toast('That didn’t work. Check your connection.'); });
 }
+/* ---------- The log, and playtest notes ---------- */
+// Every command is kept, so a game can be replayed exactly from its seed (tests/replay.js). Notes say which command they came after.
+const VERSION = 2, up = (p, v) => (db && S.uid ? db.ref('bodysoul/' + p).set(v) : Promise.reject(new Error('offline')));
+function record(g, c) {
+  if (!S.log || S.log.gid !== g.gid) S.log = { gid: g.gid, v: VERSION, seed: +g.h, level: g.level, host: g.host, solo: S.local, at: Date.now(), whole: g.turn === 1 && g.actions === R.ACTIONS && !c, cmds: [] };
+  if (c) S.log.cmds.push(c); S.log.over = g.over; S.log.turn = g.turn; S.log.caught = g.caught; store.set('log', S.log); if (c && (c.c === 'end' || g.over)) sendLog();
+}
+function sendLog() { if (S.log && S.log.gid && S.log.cmds.length) up(`logs/${S.log.gid}-${S.local ? 's' : S.seat}`, JSON.stringify(S.log).slice(0, 99000)).catch(() => {}); }
+function jot(text) { const G = S.G, n = { text: text.trim().slice(0, 1000), at: Date.now(), by: S.nick || '', gid: G.gid, turn: G.turn, view: S.view, step: S.log ? S.log.cmds.length : 0, level: G.level, v: VERSION }; if (!n.text) return; store.set('notes', [...store.get('notes', []), n]); sendNotes(); sendLog(); }
+let sending = false; async function sendNotes() { if (sending) return; sending = true; const l = store.get('notes', []); for (const n of l) if (!n.sent) try { await up('notes/' + n.at + '-' + Math.random().toString(36).slice(2, 7), n); const now = store.get('notes', []); now.filter(q => q.at === n.at).forEach(q => { q.sent = true; }); store.set('notes', now); } catch { break; } sending = false; }
+
 // a game has arrived from Firebase, ours or theirs
 function got(v) {
   if (!v || v.json === S.json) return; const { g, c } = JSON.parse(v.json), next = S.base && S.base.gid === g.gid && v.rev === S.rev + 1 && c; S.rev = v.rev; S.json = v.json;
-  if (!next) return fresh(g); const x = R.run(S.base, c); if (x.no) return fresh(g); act(g, x.frames);
+  if (!next) return fresh(g); const x = R.run(S.base, c); if (x.no) return fresh(g); record(g, c); act(g, x.frames);
 }
-function fresh(g) { const me = ++run, was = S.G && S.G.gid; S.base = g; S.plan = S.mode = null; chain = Promise.resolve().then(() => { if (me !== run) return; S.G = g; S.busy = false; paint(); if (g.gid !== was && inGame() && g.turn === 1 && !g.over) sheet('rites'); }); }
+function fresh(g) { const me = ++run, was = S.G && S.G.gid; S.base = g; S.plan = S.mode = null; if (!S.log || S.log.gid !== g.gid) record(g); if (!g.over && $('fin').open) $('fin').close(); B.settle(); chain = Promise.resolve().then(() => { if (me !== run) return; S.G = g; S.busy = false; paint(); if (g.gid !== was && inGame() && g.turn === 1 && !g.over) sheet('rites'); }); }
 function act(g, frames) {
   const me = run; S.base = g; S.busy = true;
   chain = chain.then(async () => {
     S.plan = null; S.mode = null; let i = 0; paint();
-    for (const f of frames) { if (me !== run) return; try { if (inGame()) await B.play(f, i++, moment); else S.G = f.G; } catch (e) { console.error(e); S.G = f.G; } S.G = f.G; if (f.t === 'ritual' || f.t === 'progress') { S.bump.push(f.id); } if (f.t === 'last') setTimeout(() => sheet('rites'), 700); if (f.t === 'caught' && navigator.vibrate && navigator.userActivation?.hasBeenActive) try { navigator.vibrate([60, 40, 120]); } catch {} }
-    if (me !== run) return; S.G = g; if (S.base === g) S.busy = false; paint(); if (g.over === 'lost') Sound.play('lost');
+    for (const f of frames) { if (me !== run) return; try { if (inGame()) await B.play(f, i++, moment); else S.G = f.G; } catch (e) { console.error(e); S.G = f.G; } S.G = f.G; if (f.t === 'ritual' || f.t === 'progress') { S.bump.push(f.id); } if (f.t === 'last') setTimeout(() => { if (me === run && S.G && !S.G.over && inGame()) sheet('rites'); }, 500); if (f.t === 'caught' && navigator.vibrate && navigator.userActivation?.hasBeenActive) try { navigator.vibrate([60, 40, 120]); } catch {} }
+    if (me !== run) return; S.G = g; if (S.base === g) S.busy = false; if (g.over && inGame()) { ending(g); B.settle(); } paint();
   });
 }
 const moment = (g, x) => { S.G = g; B.show(S.view, g, Object.assign({ busy: true }, x)); hud(); };
@@ -74,7 +85,7 @@ function open() { if (named()) work(async () => { let code; do code = Array.from
   await db.ref(ROOT + code).set({ made: Date.now(), players: { 0: seatDoc() }, game: { rev: 1, json: JSON.stringify({ g: newGame(S.level, S.role) }) } }); watch(code); }); }
 function find() { const code = S.codeIn.toUpperCase().replace(/[^A-Z]/g, ''); if (code.length !== 4) { S.err = 'Room codes have 4 letters.'; return paint(); } work(async () => { if ((await db.ref(ROOT + code + '/made').get()).exists()) watch(code); else S.err = 'There’s no house called ' + code + '.'; }); }
 const sit = i => named() && work(async () => { await ref('players/' + i).set(seatDoc()); });
-function leave() { if (S.seat >= 0 && !S.local) { const r = ref('players/' + S.seat + '/online'); r.onDisconnect().cancel(); r.set(false).catch(() => {}); } reset(); store.set('room', ''); history.replaceState(null, '', location.pathname); $('dlg').close(); paint(); }
+function leave() { if (S.seat >= 0 && !S.local) { const r = ref('players/' + S.seat + '/online'); r.onDisconnect().cancel(); r.set(false).catch(() => {}); } reset(); store.set('room', ''); history.replaceState(null, '', location.pathname); $('dlg').close(); if ($('fin').open) $('fin').close(); paint(); }
 function solo(old) { reset(); S.local = true; S.view = old ? S.view : 'body'; const g = old || newGame(S.level, 'body'); store.set('local', g); fresh(g); }
 const inGame = () => !!S.G && (S.local || S.seat >= 0 && !!S.players[1]);
 
@@ -83,7 +94,7 @@ const mine = () => S.G && !S.busy && !S.wait && !S.G.over;
 function setPlan(p) { S.plan = p; S.mode = null; paint(); }
 function tap(p, door) {
   if (!mine()) return; const G = S.G, me = S.view;
-  if (S.mode === 'throw') { if (p && R.throwable(G).includes(k(p))) setPlan({ who: 'body', cmd: { c: 'do', who: 'body', a: 'throw', at: p }, lure: true, spot: p, title: 'Throw matches here', note: `2 matches, 1 action. They burn for 2 turns. The ghost only goes there if it’s closer than you. Leaves ${plural(G.actions - 1, 'action')}.`, go: 'Throw' }); return; }
+  if (S.mode === 'throw') { if (p && R.throwable(G).includes(k(p))) setPlan({ who: 'body', cmd: { c: 'do', who: 'body', a: 'throw', at: p }, lure: true, spot: p, title: 'Throw matches here', note: `2 matches, 1 action. They hold the ghost for 2 of its turns, but only if they’re closer to it than you are. Leaves ${plural(G.actions - 1, 'action')}.`, go: 'Throw' }); return; }
   if (!G.actions) return say('No actions left. End your turn.');
   if (!door && !R.tileAt(G, p)) return say('You can’t see past a closed door.');
   const P = R.plan(G, me, p, door); if (P.none) return setPlan(null); if (P.no) return say(P.no);
@@ -94,16 +105,16 @@ function choose(o) {
   const G = S.G, who = S.view, left = `Leaves ${plural(G.actions - 1, 'action')}.`, cmd = { c: 'do', who, a: o.a, k: o.k, r: o.r, id: o.id };
   if (o.a === 'throw') { S.mode = 'throw'; S.plan = null; return paint(); }
   if (o.a === 'exorcise') { const t = R.roomAtDoor(G, G.body); return setPlan({ who, cmd, spot: R.sq(t, 4), title: `Exorcise the ${t.n.toLowerCase()}`, note: `3 matches, 1 action. Lifts a curse, or sends the ghost home if it’s in there. ${left}`, go: 'Exorcise' }); }
-  if (o.a === 'rattle') return setPlan({ who, cmd, lure: true, spot: [...G.soul], title: 'Rattle the furniture', note: `2 ectoplasm, 1 action. For 2 turns the ghost comes here if it’s closer than the body. ${left}`, go: 'Rattle' });
+  if (o.a === 'rattle') return setPlan({ who, cmd, lure: true, spot: [...G.soul], title: 'Rattle the furniture', note: (seesIt(G) && R.target(Object.assign({}, G, { lure: { at: G.soul, turns: 2 } })).why !== 'lure' ? 'The body is closer to the ghost than this, so it won’t work from here. ' : '') + `2 ectoplasm, 1 action. It holds the ghost here for 2 of its turns, but only if this is closer to it than the body. ${left}`, go: 'Rattle' });
   if (o.a === 'pull' || o.a === 'back') return setPlan({ who, cmd, spot: R.landing(G, o.a === 'pull' ? G.soul : G.body), title: o.a === 'pull' ? 'Pull the body here' : 'Return to the body', note: `3 ectoplasm, 1 action, through any walls. ${left}`, go: o.a === 'pull' ? 'Pull' : 'Return' });
   if (o.choose) { S.mode = o; S.plan = null; return paint(); }
   send(cmd);
 }
-function endTurn() { if (!mine()) return; if (S.G.actions > 0 && !S.local && !(S.plan && S.plan.end)) return setPlan({ who: S.view, end: true, cmd: { c: 'end' }, title: `End with ${plural(S.G.actions, 'action')} left?`, note: 'The ends of turns are shared, so check with your other half first.', go: 'End turn' }); send({ c: 'end' }); }
+function endTurn() { if (!mine()) return; const cmd = { c: 'end', turn: S.G.turn }; if ((S.G.actions === R.ACTIONS || S.G.actions > 0 && !S.local) && !(S.plan && S.plan.end)) return setPlan({ who: S.view, end: true, cmd, title: S.G.actions === R.ACTIONS ? 'End without doing anything?' : `End with ${plural(S.G.actions, 'action')} left?`, note: S.G.actions === R.ACTIONS ? `The ghost has already moved. This is turn ${S.G.turn}, and you have all ${R.ACTIONS} actions.` : 'You share the turn, so check with your other half first.', go: 'End turn' }); send(cmd); }
 
 /* ---------- The game screen ---------- */
 const ICON = {
-  nerve: '<svg viewBox="-20 -27 40 46" width="24" height="28"><path d="M-17 -4Q-18 -24 0 -24Q18 -24 17 -4Q16 5 9 7L9 15L-9 15L-9 7Q-16 5 -17 -4Z" fill="#eadfc4" stroke="#0c0811" stroke-width="2.5"/><ellipse cx="-7" cy="-5" rx="5" ry="6" fill="#0c0811"/><ellipse cx="7" cy="-4" rx="4.5" ry="5.5" fill="#0c0811"/><path d="M-3 8V14M3 8V14" stroke="#0c0811" stroke-width="2"/></svg>',
+  nerve: '<svg viewBox="-21 -19 42 39" width="28" height="26"><path d="M0 17C-22 2 -20 -16 -9 -16C-3 -16 0 -11 0 -8Z" fill="#ff9d3a"/><path d="M0 17C22 2 20 -16 9 -16C3 -16 0 -11 0 -8Z" fill="#5fdccb"/><path d="M0 17C-22 2 -20 -16 -9 -16C-3 -16 0 -11 0 -8C0 -11 3 -16 9 -16C20 -16 22 2 0 17Z" fill="none" stroke="#0c0811" stroke-width="3" stroke-linejoin="round"/><path class="crack" d="M0 -8L-4 -2L4 4L-1 10L0 17" fill="none" stroke="#0c0811" stroke-width="4" stroke-linejoin="round"/></svg>',
   matches: '<svg viewBox="0 0 10 32" width="9" height="28"><rect x="3" y="8" width="4" height="23" rx="1" fill="#d9b070"/><ellipse cx="5" cy="6" rx="4.4" ry="6" fill="#e8452f"/></svg>',
   blobs: '<svg viewBox="-36 -26 72 56" width="28" height="22"><path d="M-32 6Q-40 -18 -14 -16Q-4 -36 12 -18Q36 -20 34 4Q38 24 14 20Q-2 32 -14 20Q-30 22 -32 6Z" fill="#a4f05a" stroke="#0c0811" stroke-width="4"/><circle cx="-8" cy="-2" r="6" fill="#efffd0"/></svg>',
   dots: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>' };
@@ -114,13 +125,15 @@ function tally(id, n, max, word) {
   if (gone) setTimeout(() => e.querySelectorAll('.gone').forEach(q => (max ? (q.className = 'none') : q.remove())), 520);
 }
 const beads = (n, m) => Array.from({ length: m }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
-function ghostLine(G) { if (!R.sight(G, 'soul').has(k(G.ghost))) return ''; const w = R.walk(G, G.ghost).dist, s = w[k(G.soul)], b = w[k(G.body)]; return s === undefined ? `The ghost can’t reach you in the wall. It’s ${plural(b, 'step')} from the body.` : `The ghost is ${plural(s, 'step')} from you and ${b} from the body.`; }
+const seesIt = G => R.sight(G, 'soul').has(k(G.ghost)), GOAL = { body: 'the body', soul: 'you', lure: 'the distraction' };
+function ghostLine(G) { if (!seesIt(G)) return ''; const t = R.target(G), at = p => t.w.dist[k(p)], s = at(G.soul), b = at(G.body); if (t.why === 'lure') return t.d ? `The ghost is heading for the distraction, ${plural(t.d, 'step')} away. It’s ${plural(b, 'step')} from the body.` : `The distraction is holding the ghost, ${plural(b, 'step')} from the body.`;
+  return (s === undefined ? `The ghost can’t reach you in the wall. It’s ${plural(b, 'step')} from the body.` : `The ghost is ${plural(s, 'step')} from you and ${b} from the body.`) + (G.lure ? ` The distraction is ${at(G.lure.at)} away, too far to work.` : ''); }
 function frame() {      // the parts that stay put while the game goes on
   if (S.where === 'game' + S.local) return; S.where = 'game' + S.local;
   $('app').replaceChildren(h('div', { id: 'who', class: S.local ? '' : 'pair', role: S.local ? 'group' : null, 'aria-label': S.local ? 'Who you’re playing' : null }), h('div', { id: 'board' }), h('div', { id: 'rites' }), h('div', { id: 'note', 'aria-live': 'polite' }),
     h('div', { id: 'bars', svg: '<div class="pairs"><div><span id="tl"></span><div class="beads" id="tb"></div></div><div><span id="al"></span><div class="beads act" id="ab"></div></div></div><div class="things"><div class="tally" id="matches" role="img"></div><div class="tally" id="blobs" role="img"></div><div class="tally" id="nerve" role="img"></div></div>' }),
     h('div', { id: 'panel' }), btn('End our turn', endTurn, 'go', { id: 'end' }));
-  B.mount($('board'), tap);
+  B.mount($('board'), tap, () => sheet('note'));
 }
 function hud() {      // numbers, rituals and words
   const G = S.G, me = S.view, d = R.tether(G.body, G.soul), lost = (+$('ab').dataset.n || 0) - G.actions, P = S.busy ? null : theirPlan();
@@ -128,16 +141,16 @@ function hud() {      // numbers, rituals and words
   if (lost || !$('ab').children.length) $('ab').innerHTML = beads(G.actions, R.ACTIONS); $('ab').dataset.n = G.actions; if (lost > 0) [...$('ab').children].slice(G.actions, G.actions + lost).forEach(b => b.classList.add('pop'));
   tally('nerve', G.nerve, G.max, 'nerve left'); tally('matches', G.matches, 0, 'matches'); tally('blobs', G.blobs, 0, 'ectoplasm');
   let n = G.say[me] || ''; if (me === 'soul' && !G.over) n = [n, ghostLine(G)].filter(Boolean).join(' ');
-  if (P) { n = P.title.startsWith('End') ? `${nameOf(P.who)} wants to end the turn.` : `${nameOf(P.who)} is planning: ${P.title[0].toLowerCase() + P.title.slice(1)}.`; if (me === 'soul' && P.lure && R.sight(G, 'soul').has(k(G.ghost))) { const w = R.walk(G, G.ghost).dist, a = w[k(P.spot)], b = w[k(G.body)]; n += ` The ghost is ${plural(a, 'step')} from there and ${b} from the body, so it would ${a < b ? 'go there first' : 'ignore it'}.`; } }
+  if (P) { n = P.title.startsWith('End') ? `${nameOf(P.who)} wants to end the turn.` : `${nameOf(P.who)} is planning: ${P.title[0].toLowerCase() + P.title.slice(1)}.`; if (me === 'soul' && P.lure && seesIt(G)) { const t = R.target(Object.assign({}, G, { lure: { at: P.spot, turns: 2 } })); n += t.why === 'lure' ? ` That’s ${plural(t.d, 'step')} from the ghost, so it would work.` : ` The ghost is ${plural(t.w.dist[k(P.spot)], 'step')} from there but only ${t.d} from the body, so it wouldn’t work.`; } }
   if (!S.local && !S.online) n = 'Reconnecting…'; $('note').textContent = n || (me === 'body' ? 'You can’t see the ghost. Ask the soul.' : 'You can’t see the ghost.');
-  const list = G.last ? [G.last] : G.rituals; $('rites').replaceChildren(...list.map(r => { const c = R.card(G, r), n2 = c.lines.filter(l => l.done).length; return h('button', { type: 'button', class: [c.done ? 'done' : '', S.bump.includes(r.id) ? 'bump' : ''].join(' '), onclick: () => sheet('rites') }, h('img', { src: `img/i-${c.icons[0]}.webp`, alt: '' }), h('span', null, c.name, c.done ? null : [' ', h('small', null, `${n2}/${c.lines.length}`)])); })); S.bump = [];
+  const list = G.last ? [G.last] : G.rituals; $('rites').replaceChildren(...list.map(r => { const c = R.card(G, r, me); return h('button', { type: 'button', class: [c.done ? 'done' : '', S.bump.includes(r.id) ? 'bump' : ''].join(' '), onclick: () => sheet('rites') }, h('img', { src: `img/i-${c.icons[0]}.webp`, alt: '' }), h('span', null, c.name, c.done ? null : [' ', h('small', null, c.count)])); })); S.bump = [];
 }
 function panel() {
   const G = S.G, me = S.view, P = S.plan, ask = (t, note, no, go) => h('div', { class: 'ask', role: 'group', 'aria-label': t }, h('div', null, h('div', { class: 'big' }, t), h('p', null, note)), h('div', { class: go ? 'two' : '' }, no, go)), nope = btn('Not yet', () => { S.plan = null; S.mode = null; paint(); }, 'no', { 'data-a': 'no' });
   if (G.over && !S.busy) { const w = G.over === 'won'; return [h('div', { class: 'ask' }, h('div', null, h('div', { class: 'big' }, w ? 'Body and soul, together again' : 'Out of nerve'), h('p', null, w ? `You got out in ${plural(G.turn, 'turn')}, and the ghost caught you ${G.caught === 1 ? 'once' : G.caught ? plural(G.caught, 'time') : 'never'}.`.replace('caught you never', 'never caught you') : `The house keeps you both. You finished ${G.last ? 'all three rituals, but not the last one' : plural(G.rituals.filter(r => r.done).length, 'ritual')}.`)), h('div', { class: S.local ? '' : 'two' }, btn('New house', () => restart(false), 'go'), S.local ? null : btn('Swap roles', () => restart(true))))]; }
   if (P) return [ask(P.title, P.note, nope, btn(P.go, () => send(P.cmd), 'go', { 'data-a': 'yes', disabled: P.bad || !mine() }))];
   if (S.mode === 'throw') return [ask('Throw where?', `Tap a marked square, up to ${R.THROW} steps away.`, nope)];
-  if (S.mode && S.mode.choose) return [h('div', { class: 'ask' }, h('div', { class: 'big' }, 'Which book?'), h('p', null, 'The soul has seen the name. A wrong one brings a curse.'), h('div', { class: 'list' }, S.mode.choose.map((t, i) => btn(t, () => send({ c: 'do', who: me, a: 'use', k: S.mode.k, r: S.mode.r, arg: i }), 'card')), nope))];
+  if (S.mode && S.mode.choose) return [h('div', { class: 'ask' }, h('div', { class: 'big' }, 'Which book?'), h('p', null, 'The soul has seen the name. It’s on their ritual card. A wrong one screams, and the ghost gets a free move.'), h('div', { class: 'list' }, S.mode.choose.map((t, i) => btn(t, () => send({ c: 'do', who: me, a: 'use', k: S.mode.k, r: S.mode.r, arg: i }), 'card')), nope))];
   const o = R.options(G, me), cost = q => [q.matches ? plural(q.matches, 'match') : '', q.blobs ? q.blobs + ' ectoplasm' : ''].filter(Boolean).join(', ') || (q.free ? 'Free' : '1 action');
   return [h('div', { class: 'acts' }, o.map(q => h('button', { type: 'button', class: 'card' + (q.hot ? ' hot' : ''), 'data-a': q.a, disabled: !mine() || !!q.why, onclick: () => choose(q) }, h('b', null, q.label), q.why || cost(q))))];
 }
@@ -181,28 +194,47 @@ let toastTimer; function toast(t) { document.querySelectorAll('.toast').forEach(
 
 /* ---------- Sheets ---------- */
 const WHO = { body: ['B', 'Body: '], soul: ['O', 'Soul: '], ghost: ['G', 'Ghost: '], both: ['', 'Both: '] };
-function rite(r) { const c = R.card(S.G, r); return h('div', { class: 'rite' + (c.done ? ' done' : '') }, h('img', { src: `img/i-${c.icons[0]}.webp`, alt: '' }), h('div', null, h('h3', null, c.name), h('ul', null, c.lines.map(l => h('li', { class: WHO[l.who][0] + (l.done ? ' done' : '') }, h('b', null, WHO[l.who][1]), l.text))))); }
+function rite(r) { const c = R.card(S.G, r, S.view); return h('div', { class: 'rite' + (c.done ? ' done' : '') }, h('img', { src: `img/i-${c.icons[0]}.webp`, alt: '' }), h('div', null, h('h3', null, c.name), h('ul', null, c.lines.map(l => h('li', { class: WHO[l.who][0] + (l.done ? ' done' : '') }, h('b', null, WHO[l.who][1]), l.text))))); }
+let draft = ''; function noteSheet() {
+  const old = store.get('notes', []), box = h('textarea', { id: 'jotting', rows: 4, maxlength: 1000, 'aria-label': 'Your note', placeholder: 'What just happened?', oninput: e => { draft = e.target.value; } }); box.value = draft;
+  const copy = async () => { const t = old.map(n => `Turn ${n.turn}, ${n.view}, game ${n.gid}, move ${n.step}: ${n.text}`).join('\n'); try { await navigator.clipboard.writeText(t); toast('Notes copied.'); } catch { toast('Couldn’t copy them on this phone.'); } };
+  return [h('h2', null, 'Playtest note'), h('p', null, `Saved with turn ${S.G.turn} and every move so far, so there’s no need to describe the board.`), box, h('div', { class: 'two' }, btn('Back', () => $('dlg').close()), btn('Save', () => { if (!draft.trim()) return box.focus(); jot(draft); draft = ''; $('dlg').close(); toast('Note saved.'); }, 'go')),
+    old.length ? h('div', { class: 'olds' }, h('h3', null, plural(old.length, 'note')), old.slice(-8).reverse().map(n => h('p', null, h('b', null, `Turn ${n.turn}: `), n.text, n.sent ? '' : ' (not sent yet)')), btn('Copy all my notes', copy)) : null];
+}
 function sheet(which) {
   const d = $('dlg'), b = t => h('b', null, t), p = (...t) => h('p', null, t), close = t => btn(t, () => d.close(), 'go'); if (which === 'rites' && !S.G) return;
-  d.setAttribute('aria-label', which === 'rites' ? 'Rituals' : which === 'rules' ? 'How to play' : 'Menu');
+  d.setAttribute('aria-label', which === 'note' ? 'Playtest note' : which === 'rites' ? 'Rituals' : which === 'rules' ? 'How to play' : 'Menu');
   d.replaceChildren(h('div', { class: 'sheet' }, which === 'rites' ? [h('h2', null, S.G.last ? 'The last ritual' : 'Tonight’s rituals'), S.G.last ? null : p('Do these three in any order. Then you’ll learn the last one, which happens in the crypt.'), (S.G.last ? [S.G.last] : S.G.rituals).map(rite), close(S.G.turn === 1 ? 'Go in' : 'Back to the house')]
+    : which === 'note' ? noteSheet()
     : which === 'rules' ? [h('h2', null, 'How to play'), h('div', { class: 'rules' },
-      p('You’re one person in two pieces, tied together by a tether 6 squares long. You share 10 actions a turn, in any order. Everything costs 1 action, plus any matches or ectoplasm it needs. Talk all you like.'), p(b('Moving. '), 'Tap a square to see the cost, then confirm. A step is 1 action. Opening a door is 1 more. If the body walks past the end of the tether it drags the soul along, for 1 action a square.'),
-      p(b('The body '), 'uses doors and sees matches, curse marks and ordinary objects. It can’t see the ghost, and gets no warning.'), p(b('The soul '), 'drifts through walls and sees the ghost, ectoplasm and spirit things. Inside a wall it’s safe, but only sees 3 squares.'),
-      p(b('Seeing. '), 'You see 6 steps ahead, as you’d walk it. Your view is in full colour, your other half’s is paler, and grey is only remembered.'), p(b('The ghost '), 'wakes on turn 2. After each of your turns it rolls a die and walks that far towards the body, or the soul if the soul is within that roll and the body isn’t. If it catches either of you, you lose 1 nerve and it goes back to the crypt.'),
-      p(b('Matches. '), 'Throw 2 to draw the ghost for 2 turns. Spend 3 at a room’s door to exorcise it: that lifts a curse, or sends the ghost back to the crypt if it’s inside. If you have fewer than 3, the kitchen stove gives you more.'), p(b('Ectoplasm. '), 'The ghost drops it as it goes. Rattle furniture with 2 to draw the ghost. With 3, pull the body to you or fly back to it.'), p('A distraction only works if it’s closer to the ghost than the body is.'),
+      p('You’re one person in two pieces, tied together by a tether 6 squares long. You share 10 actions a turn, in any order. Everything costs 1 action, plus any matches or ectoplasm it needs. Talk all you like.'), p(b('Moving. '), 'Tap a square to see the cost, then confirm. A step is 1 action. Opening a door is 1 more. You can’t go past the end of the tether, so your other half may need to come closer first.'),
+      p(b('The body '), 'uses doors and sees matches, curse marks and ordinary objects. It can’t see the ghost until it’s too late.'), p(b('The soul '), 'drifts through walls and sees the ghost, ectoplasm and spirit things. Inside a wall it’s safe, but only sees 3 squares.'),
+      p(b('Seeing. '), 'You see 6 steps ahead, as you’d walk it. Your view is in full colour, your other half’s is paler, and grey is only remembered.'), p(b('The ghost '), 'wakes at the end of turn 2. After each of your turns it rolls a die and walks that far towards the body, or the soul if the soul is within that roll and the body isn’t. If it catches either of you, you lose 1 nerve and it goes back to the crypt.'),
+      p(b('Matches. '), 'Throw 2 to draw the ghost. Spend 3 at a room’s door to exorcise it: that lifts a curse, or sends the ghost back to the crypt if it’s inside. If you have fewer than 3, the kitchen stove gives you more.'), p(b('Ectoplasm. '), 'The ghost drops it as it goes. Rattle furniture with 2 to draw the ghost. With 3, pull the body to you or fly back to it.'), p(b('Distractions '), 'hold the ghost for 2 of its turns, but only if they’re closer to it than whoever it’s hunting. The number shows how many turns are left. If you’re standing in the way, you still get caught.'),
       p(b('Cursed rooms. '), 'The body sees the marks. When either of you walks in, there’s a 1 in 2 chance the ghost appears in the middle, and only the soul can tell. Finishing a ritual curses 2 more rooms, but leaves 3 matches somewhere.')), close('Got it')]
-    : [h('h2', null, S.local ? 'Practice' : 'House ' + S.room), btn('How to play', () => sheet('rules')), btn('Sound: ' + (Sound.on ? 'on' : 'off'), () => { Sound.on = !Sound.on; store.set('sound', Sound.on); Sound.play('die'); sheet('menu'); }), btn('Give up and start a new house', () => restart(false)), S.local ? null : btn('New house, swapping roles', () => restart(true)), btn(S.local ? 'Go to the start page' : 'Leave this game', leave), close('Back to the house')]));
+    : [h('h2', null, S.local ? 'Practice' : 'House ' + S.room), btn('How to play', () => sheet('rules')), btn('Playtest notes', () => sheet('note')), btn('Sound: ' + (Sound.on ? 'on' : 'off'), () => { Sound.on = !Sound.on; store.set('sound', Sound.on); Sound.play('die'); sheet('menu'); }), btn('Give up and start a new house', () => restart(false)), S.local ? null : btn('New house, swapping roles', () => restart(true)), btn(S.local ? 'Go to the start page' : 'Leave this game', leave), close('Back to the house')]));
   if (!d.open) d.showModal(); d.scrollTop = 0; const f = d.querySelector('.go'); if (f && which === 'rites') f.focus({ preventScroll: true });
+}
+
+/* ---------- The end ---------- */
+function ending(g) {
+  const won = g.over === 'won', d = $('fin'), e = g.end || {}, room = e.room ? ` in the ${e.room.toLowerCase()}` : '', all = [...g.rituals, ...(g.last ? [g.last] : [])], close = () => d.close(), pic = (n, c) => h('img', { src: `img/${n}.webp`, alt: '', class: c });
+  d.className = won ? 'won' : 'lost'; d.setAttribute('aria-label', won ? 'You won' : 'You lost');
+  d.replaceChildren(h('div', { class: 'scene' }, h('div', { class: 'sky' }), pic('ghost', 'eg'), h('div', { class: 'ray' }), pic('body', 'eb'), pic('soul', 'es'), pic('body', 'ew'), h('div', { class: 'flash' })),
+    h('div', { class: 'last' }, h('h2', null, won ? 'Whole again' : 'The house keeps you'),
+      h('p', null, won ? `Body and soul walk out together, on turn ${g.turn}. The ghost caught you ${g.caught === 1 ? 'once' : g.caught === 2 ? 'twice' : g.caught + ' times'}.`.replace('caught you 0 times', 'never caught you') : `It caught the ${e.who || g.hit || 'body'}${room} on turn ${g.turn}, and your nerve is gone.`),
+      h('ul', null, all.map(r => { const c = R.card(g, r, S.view); return h('li', { class: r.done ? 'did' : '' }, h('img', { src: `img/i-${c.icons[0]}.webp`, alt: '' }), h('span', null, c.name), h('b', null, r.done ? 'Done' : c.count)); })),
+      btn('Play again', () => { close(); restart(false); }, 'go'), h('div', { class: 'two' }, S.local ? null : btn('Swap roles', () => { close(); restart(true); }), btn('See the house', () => { close(); B.map(true); }), S.local ? btn('Add a note', () => { close(); sheet('note'); }) : null)));
+  if ($('dlg').open) $('dlg').close(); if (!d.open) d.showModal(); d.scrollTop = 0; Sound.play(won ? 'won' : 'snuff'); if (!won) setTimeout(() => { if (d.open) Sound.play('lost'); }, 1500);
 }
 
 /* ---------- Starting up ---------- */
 function enter(code) { if (!/^[A-Z]{4}$/.test(code)) return paint(); work(async () => { if ((await db.ref(ROOT + code + '/made').get()).exists()) return watch(code); store.set('room', ''); history.replaceState(null, '', location.pathname); S.err = 'There’s no house called ' + code + '.'; }); }
 $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
-window.game = { S, send, tap, paint, solo };      // for the tests
+window.game = { S, ending, jot, send, tap, paint, solo };      // for the tests
 if (online) {
   db.ref('.info/connected').on('value', s => { S.online = !!s.val(); if (S.online && S.room && S.seat >= 0) here(); if (S.room) paint(); });
-  firebase.auth().onAuthStateChanged(u => { if (!u || S.uid === u.uid) return; S.uid = u.uid; const code = (location.hash.slice(1) || (S.local ? '' : store.get('room', ''))).toUpperCase(); enter(code); });
+  firebase.auth().onAuthStateChanged(u => { if (!u || S.uid === u.uid) return; S.uid = u.uid; const code = (location.hash.slice(1) || (S.local ? '' : store.get('room', ''))).toUpperCase(); enter(code); sendNotes(); });
   firebase.auth().signInAnonymously().catch(e => { console.error(e); S.err = 'Couldn’t reach the game server. You can still practise on this phone.'; paint(); });
 }
 addEventListener('hashchange', () => { const c = location.hash.slice(1).toUpperCase(); if (c && c !== S.room && S.uid) enter(c); });

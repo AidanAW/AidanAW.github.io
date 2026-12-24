@@ -11,15 +11,20 @@ function play(opts, how = {}) {
     if (at(who, ts)) return false; let best = null;
     for (const t of ts) { const p = R.plan(G, who, t); if (p.no || p.none) continue; if (!best || p.cost < best.cost) best = p; } if (!best) return false;
     if (!best.bad) return go({ c: 'move', who, to: best.to });
-    if (who === 'soul' && G.actions && G.hold.soul !== 'shadow') { let b = null; for (const t of near(best.to)) { const p = R.plan(G, 'body', t); if (!p.no && !p.none && (!b || p.cost < b.cost)) b = p; } const q = b && b.path.length && !R.same(G.body, b.to) ? (b.bad ? R.reach(G, 'body', b.path) : b.to) : null; if (q && !R.same(q, G.body) && go({ c: 'move', who: 'body', to: q })) return true; }
-    const far = R.reach(G, who, best.path); if (far) return go({ c: 'move', who, to: far });
-    if (who === 'soul' && G.actions && G.hold.soul === 'shadow') { const t = best.path[Math.min(4, best.path.length - 1)], p = R.plan(G, 'body', t), q = p.no || p.none ? null : p.bad ? R.reach(G, 'body', p.path) : t; return q ? go({ c: 'move', who: 'body', to: q }) : false; }
-    if (who === 'soul' && G.actions) { let b = null; const open = near(best.to); for (const t of open) { const p = R.plan(G, 'body', t); if (!p.no && !p.none && (!b || p.cost < b.cost)) b = p; } if (b) { const q = b.bad ? R.reach(G, 'body', b.path) : b.to; if (q) return go({ c: 'move', who: 'body', to: q }); } }
-    return false;
+    return step(who, best);
+  }
+  // part of the way: go as far as the tether and the actions allow, or bring the other one along first
+  function step(who, best) {
+    if (!G.actions) return false; const pal = who === 'body' ? 'soul' : 'body', end = best.path[best.path.length - 1] || G[who], to = (who === 'soul' && G.hold.soul !== 'shadow' ? R.drift(G, end) : R.walk(G, end)).dist, mine = to[R.k(G[who])] ?? 99, theirs = to[R.k(G[pal])] ?? (R.drift(G, end).dist[R.k(G[pal])] + .5);
+    // whoever is behind catches up, then the one with the job goes on ahead
+    if (R.tether(end, G[pal]) > R.TETHER && theirs > mine) { const p = R.plan(G, pal, G[who]); if (!p.no && !p.none && p.path) { const q = p.bad ? R.reach(G, pal, p.path) : p.to; if (q && go({ c: 'move', who: pal, to: q })) return true; } }
+    if (pal === 'body' && R.tether(end, G.body) > R.TETHER && !R.isOpen(G, G.soul)) { const p = near(G.soul).map(t => R.plan(G, 'body', t)).filter(p => p.path && !p.no).sort((a, b) => a.cost - b.cost)[0], q = p && (p.bad ? R.reach(G, 'body', p.path) : p.to); if (q && R.tether(q, end) < R.tether(G.body, end) && go({ c: 'move', who: 'body', to: q })) return true; }
+    const half = R.tether(end, G[pal]) > R.TETHER ? best.path.slice(0, Math.max(1, Math.ceil(G.actions / 2 / (R.held(G, who)?.heavy ? 2 : 1)))) : best.path, far = half.length ? R.reach(G, who, half) : null; if (far && go({ c: 'move', who, to: far })) return true;
+    const p = R.plan(G, pal, G[who]); if (!p.no && !p.none && p.path && !R.same(G[pal], G[who])) { const q = p.bad ? R.reach(G, pal, p.path) : p.to; if (q) return go({ c: 'move', who: pal, to: q }); } return false;
   }
   const near = p => { const w = R.drift(G, p).dist; return Object.keys(w).filter(s => w[s] <= 3).map(R.unk).filter(q => R.isOpen(G, q) && !R.isFurn(G, q)); };
   const room = n => { const id = R.find(G, n); if (!G.known.includes(id)) return null; return [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => R.sq(G.T[id], i)).filter(q => !R.isFurn(G, q)); };
-  function explore() { const w = R.walk(G, G.body).dist, d = R.doors(G).filter(d => R.k(d.at) in w).sort((a, b) => w[R.k(a.at)] - w[R.k(b.at)])[0]; if (!d) return false; const p = R.plan(G, 'body', d.at, d); if (!p.bad) return go({ c: 'move', who: 'body', to: d.at, door: d.to }); const q = p.path.length && R.reach(G, 'body', p.path); return q ? go({ c: 'move', who: 'body', to: q }) : false; }
+  function explore() { const w = R.walk(G, G.body).dist, d = R.doors(G).filter(d => R.k(d.at) in w).sort((a, b) => w[R.k(a.at)] - w[R.k(b.at)])[0]; if (!d) return false; const p = R.plan(G, 'body', d.at, d); if (!p.bad) return go({ c: 'move', who: 'body', to: d.at, door: d.to }); return p.path ? step('body', p, d) : false; }
   const inn = (who, n) => { const s = room(n); return s ? toward(who, s) : explore(); };
   const next = (who, n, thing) => { const id = R.find(G, n); if (!G.known.includes(id)) return explore(); const f = R.ROOMS[n].things[thing].map(i => R.sq(G.T[id], i)); return toward(who, room(n).filter(q => f.some(t => Math.max(Math.abs(t[0] - q[0]), Math.abs(t[1] - q[1])) <= 1))); };
   const act = (who, a, m = {}) => { const o = R.options(G, who).find(o => o.a === a && (!m.k || o.k === m.k)); if (!o) return null; if (o.why) { if (/match/.test(o.why)) return fetch(o.matches); if (/ecto/.test(o.why)) return slime(); return false; } return go(Object.assign({ c: 'do', who, a, k: o.k, r: o.r, id: o.id }, m)); };
@@ -42,7 +47,7 @@ function play(opts, how = {}) {
     home: r => r.s === 0 ? use('body') ?? toward('body', room('Crypt').filter(p => !G.glow.some(g => R.same(g, p)))) : inn('body', 'Crypt') || toward('soul', [G.body]),
   };
   // how likely the ghost is to catch someone if the turn ended now
-  const risk = g => { if (g.turn === 1) return 0; const w = R.walk(g, g.ghost).dist, d = R.LEVELS[g.level].die, B = w[R.k(g.body)] ?? 99, S = w[R.k(g.soul)] ?? 99, L = g.lure ? w[R.k(g.lure.at)] ?? 99 : 99; return d.filter(n => n >= S || (L < B ? false : n >= B)).length / 6 + (L < B ? 0 : Math.max(0, 9 - B) / 100); };
+  const risk = g => { if (g.turn === 1) return 0; let v = 0; const die = R.LEVELS[g.level].die; for (const n of die) { const t = R.target(g, n), path = R.route(t.w, t.to).slice(0, n); if (path.some(p => R.same(p, g.body) || R.same(p, g.soul))) v += 1 / die.length; } const t = R.target(g); return v + (t.why === 'lure' ? 0 : Math.max(0, 9 - t.d) / 100); };
   const flee = () => { if (!how.flee || risk(G) === 0) return; let best = [risk(G), null]; const tries = [];
     for (const s of Object.keys(R.walk(G, G.body, G.actions).dist)) tries.push([{ c: 'move', who: 'body', to: R.unk(s) }]);
     if (G.matches >= 2) for (const s of R.throwable(G)) tries.push([{ c: 'do', who: 'body', a: 'throw', at: R.unk(s) }]);

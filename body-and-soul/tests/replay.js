@@ -1,0 +1,8 @@
+// Replays a game from its log and prints what happened. Run: node tests/replay.js log.json [stop after this many moves]
+// Logs are saved at bodysoul/logs in Firebase, and notes at bodysoul/notes. A note's 'step' is the number of moves made before it.
+// A log only replays on the rules it was played with: 'v' is VERSION in js/app.js, so check out that version if it's old.
+const fs = require('fs'), R = require('../js/engine.js'); let L = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')); if (typeof L === 'string') L = JSON.parse(L);
+let G = R.start({ seed: L.seed, level: L.level }); const room = p => (R.roomOf(G, p) || { n: 'corridor' }).n, stop = +process.argv[3] || 1e9;
+console.log(`Game ${L.gid}, ${L.level}, rules ${L.v}. Rituals: ${G.rituals.map(r => r.id).join(', ')}`); if (!L.whole) console.log('This log starts part way through, so it can’t be replayed.');
+else for (const [i, c] of L.cmds.slice(0, stop).entries()) { const w = R.walk(G, G.ghost).dist, before = `ghost to body ${w[R.k(G.body)]}, soul ${w[R.k(G.soul)] ?? '-'}, distraction ${G.lure ? w[R.k(G.lure.at)] + ' (' + G.lure.turns + ' left)' : '-'}`, x = R.run(G, c); if (x.no) { console.log(i + 1, 'does not replay:', x.no); break; }
+  G = x.G; const roll = x.frames.find(f => f.t === 'roll'), hit = x.frames.find(f => f.t === 'caught'); console.log(`${i + 1}. turn ${G.turn} ${c.c === 'end' ? 'END' : (c.who || '') + ' ' + (c.a || 'to ' + c.to + (c.door ? ' + door' : ''))}  [${before}]${roll ? ' rolled ' + roll.n : ''}${hit ? ' CAUGHT the ' + hit.who : ''}  body ${G.body} ${room(G.body)}, soul ${G.soul} ${room(G.soul)}, ghost ${G.ghost} ${room(G.ghost)}, actions ${G.actions}, matches ${G.matches}, ectoplasm ${G.blobs}, nerve ${G.nerve}`); }
