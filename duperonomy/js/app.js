@@ -1,6 +1,6 @@
-// Chapter and Worse on phones: rooms, syncing and screens. Rules live in rules.js.
+// Duperonomy on phones: rooms, syncing and screens. Rules live in rules.js.
 //
-// Firebase Realtime Database, under chapter/:
+// Firebase Realtime Database, under duperonomy/:
 //   rooms/CODE/meta            { made, by }
 //   rooms/CODE/game            { rev, json }   the shared game G, written by the host
 //   rooms/CODE/players/UID     each player's own name, forged ending (lie), guess (vote) and favourite (fav)
@@ -9,15 +9,15 @@
 (function () {
 const H = window.Worse, POEMS = window.WORSE_VERSES, PBY = {};
 POEMS.forEach(p => { PBY[p.id] = p; });
-const ROOT = 'chapter/';
+const ROOT = 'duperonomy/';
 firebase.initializeApp(window.FIREBASE_CONFIG);
 const db = firebase.database();
 
 const $ = id => document.getElementById(id);
 const app = $('app'), foot = $('foot'), statusEl = $('status');
 const store = {
-  get(k, d) { try { return JSON.parse(localStorage.getItem('chapter.' + k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('chapter.' + k, JSON.stringify(v)); } catch {} },
+  get(k, d) { try { return JSON.parse(localStorage.getItem('duperonomy.' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('duperonomy.' + k, JSON.stringify(v)); } catch {} },
 };
 function h(tag, props, ...kids) {
   const e = document.createElement(tag);
@@ -189,8 +189,17 @@ const branch = Array.from({ length: 8 }, (_, i) => {           // one side of th
   return [-34, 34].map(k => '<ellipse cy="-7" rx="3" ry="7.500" transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + (dir + k).toFixed(0) + ')"/>').join('');
 }).join('');
 const wreath = () => svg('<g fill="currentColor">' + branch + '<g transform="translate(100 0) scale(-1 1)">' + branch + '</g></g>', '2 -6 96 92');
-const quill = () => h('img', { class: 'quill', src: 'img/quill.svg', alt: '' });
-const verse = (two, cls) => h('p', { class: 'verse' + (cls ? ' ' + cls : '') }, two.map(l => h('span', { text: l })));
+// Marginalia. Medieval scribes really did draw rabbits fighting snails.
+const INK = 'stroke="#241a12" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
+const FROG = '<path d="M-20 14c-14 2-16-10-6-16l8-4M20 14c14 2 16-10 6-16l-8-4"/><path d="M-18 12c-4-18 6-28 18-28s22 10 18 28c-10 6-26 6-36 0z"/><circle cx="-10" cy="-16" r="6"/><circle cx="10" cy="-16" r="6"/><circle cx="-10" cy="-16" r="2" fill="#241a12"/><circle cx="10" cy="-16" r="2" fill="#241a12"/><path d="M-9-4c6 5 12 5 18 0" fill="none"/>';
+const frog = (x, y, k, c) => '<g transform="translate(' + x + ' ' + y + ') scale(' + k + ')" fill="' + c + '" ' + INK + '>' + FROG + '</g>';
+const RABBIT = '<path d="M96 806c-10-20-4-52 16-58 20-4 34 14 32 34 0 12-4 20-8 24z" fill="#b9a68a"/><path d="M100 806c-14 2-18-6-14-14 6-8 18-4 22 6z" fill="#d6c6ab"/><circle cx="82" cy="780" r="9" fill="#fff8e6"/><path d="M112 740c-4-20 10-32 26-28 14 4 18 18 10 28-8 10-30 12-36 0z" fill="#b9a68a"/><path d="M118 716c-14-20-16-44-8-50 10 4 16 26 16 46zM130 711c-4-24 4-46 13-48 6 10 2 34-5 50z" fill="#b9a68a"/><path d="M116 704c-6-12-8-24-5-32M134 702c0-14 3-24 8-32" stroke="#c9736a" fill="none"/><circle cx="140" cy="728" r="2.600" fill="#241a12"/><path d="M148 738c4 0 5-3 3-5" fill="none"/><path d="M112 762l116-14" stroke="#7a5230" stroke-width="5"/><path d="M226 741l22 4-21 10z" fill="#c9ccd2"/><path d="M126 752c10 0 18 4 18 12s-12 10-20 6" fill="#b9a68a"/><path d="M100 748l28-2 4 34c-8 10-22 12-30 6z" fill="#1f3f8a"/><path d="M114 747l3 40M100 766l31-4" stroke="#d9ab3a" stroke-width="3"/>';
+const SNAIL = '<path d="M256 808c-6-30 8-34 14-46 4-8 12-10 16-2 2 8-2 14-4 22h62c14 6 26 18 34 26z" fill="#d8b98c"/><path d="M264 764c-6-12-10-20-16-24M274 758c0-12 2-20 2-28" fill="none"/><circle cx="247" cy="739" r="3.500" fill="#d8b98c"/><circle cx="276" cy="729" r="3.500" fill="#d8b98c"/><circle cx="318" cy="760" r="38" fill="#c4552f"/><path d="M318 760c0-6 10-6 11 2 1 11-16 14-21 3-6-15 11-25 23-18 17 10 12 35-7 39-22 4-37-18-28-38" fill="none" stroke="#f0d38a" stroke-width="4"/><path d="M262 776c3 4 8 4 11 1" fill="none"/>';
+const joust = () => h('div', { class: 'joust' }, svg('<g ' + INK + '><path d="M10 812C90 800 300 806 384 812" fill="none"/><path d="M40 812c4-16 10-18 12-6M210 808c3-18 10-16 11-1" fill="none" stroke="#2f6b3c"/>' + RABBIT + SNAIL + '</g>', '10 658 376 160'));
+const CREATURES = [['250 664 134 146', '<g ' + INK + '>' + SNAIL + '</g>'], ['-34 -30 104 66', frog(0, 4, 1.05, '#5f9a4a') + frog(46, 16, .7, '#86b35e')], ['66 658 190 156', '<g ' + INK + '>' + RABBIT + '</g>']];
+const creature = () => { const c = CREATURES[(S.G.round - 1) % 3]; return h('div', { class: 'creature' }, svg(c[1], c[0])); };
+const capped = t => [h('b', { class: 'cap', text: t[0] }), t.slice(1)];
+const verse = (two, cls) => h('p', { class: 'verse' + (cls ? ' ' + cls : '') }, two.map(l => h('span', null, /drop/.test(cls) ? capped(l) : l)));
 const opening = () => [poem().s ? h('p', { class: 'setting', text: poem().s }) : null, verse([poem().p + '\u00a0…'], 'lead drop')];
 const list = ids => { const n = ids.map(nameOf); return n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1]; };
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
@@ -220,18 +229,18 @@ function vHome() {
   if (invited && !S.codeIn) S.codeIn = invited;
   const code = h('input', { type: 'text', id: 'code', maxlength: '4', autocomplete: 'off', autocapitalize: 'characters', value: S.codeIn, placeholder: 'ABCD',
     oninput: e => { S.codeIn = e.target.value; }, onkeydown: e => { if (e.key === 'Enter') joinRoom(S.codeIn); } });
-  return [h('div', { class: 'scene' }, quill(), h('section', { class: 'sheet title' }, h('h1', { text: 'Chapter and Worse' }),
+  return [h('div', { class: 'scene' }, h('section', { class: 'sheet title' }, h('h1', { 'aria-label': 'Duperonomy' }, h('b', { class: 'cap', text: 'D' }), 'uperonomy'),
       h('p', { text: 'Half of a real Bible verse. You forge the rest. The true ending is often the strangest.' }))),
     h('div', { class: 'sheet' }, invited ? h('h2', { text: 'You\'re invited to room ' + invited }) : null, nameField(), h('div', { class: 'gap' }),
       h('div', { class: 'duo' }, h('div', null, h('label', { for: 'code', text: 'Room code' }), code), h('button', { class: 'btn', onclick: () => joinRoom(S.codeIn), disabled: S.busy || null, text: 'Join' })),
       h('div', { class: 'gap' }), invited ? null : h('button', { class: 'btn wide ghost', onclick: hostRoom, disabled: S.busy || null, text: 'Start a new room' }),
       S.notice ? h('p', { class: 'msg', role: 'alert', text: S.notice }) : null),
-    howTo()];
+    joust(), howTo()];
 }
 function shareButton() {
   const b = h('button', { class: 'btn ghost', text: 'Share the link' });
   b.onclick = async () => {
-    try { if (navigator.share) await navigator.share({ title: 'Chapter and Worse', text: 'Play Chapter and Worse with me. Room ' + S.room, url: link() }); else { await navigator.clipboard.writeText(link()); b.textContent = 'Link copied'; } }
+    try { if (navigator.share) await navigator.share({ title: 'Duperonomy', text: 'Play Duperonomy with me. Room ' + S.room, url: link() }); else { await navigator.clipboard.writeText(link()); b.textContent = 'Link copied'; } }
     catch (e) { if (e.name !== 'AbortError') b.textContent = link(); }
   };
   return b;
@@ -239,7 +248,7 @@ function shareButton() {
 const joinSheet = why => h('div', { class: 'sheet' }, why ? h('p', { text: why }) : null, nameField(), h('div', { class: 'gap' }), h('button', { class: 'btn wide', onclick: () => joinRoom(S.room), text: 'Join the game' }));
 function vLobby() {
   const fresh = bank().filter(p => !S.played[p.id]).length;
-  const out = [h('div', { class: 'scene' }, quill(), h('div', { class: 'sheet' }, h('h2', { text: 'Room code' }), h('div', { class: 'code', text: S.room }),
+  const out = [h('div', { class: 'scene' }, h('div', { class: 'sheet' }, h('h2', { text: 'Room code' }), h('div', { class: 'code', text: S.room }),
     h('p', { class: 'muted', text: 'Friends join with this code or the link.' }), shareButton(),
     h('h3', { style: 'margin-top:20px', text: 'Players' }), rosterBox('lobby')))];
   if (!joined()) return out.concat(joinSheet(), howTo());
@@ -253,17 +262,17 @@ function vLobby() {
 }
 function vWrite() {
   const p = me(), done = joined() && wrote(S.uid), out = [];
-  if (!joined()) out.push(h('div', { class: 'sheet' }, roundLine(), opening()), joinSheet('A game is under way. Join in.'));
+  if (!joined()) out.push(h('div', { class: 'sheet' }, creature(), roundLine(), opening()), joinSheet('A game is under way. Join in.'));
   else if (!done || S.editing) {
     const ta = h('textarea', { id: 'line0', class: 'quillin', rows: '4', maxlength: String(R.maxLine), autocapitalize: 'sentences', spellcheck: 'true', enterkeyhint: 'done', 'aria-label': 'Your ending', placeholder: 'And it came to pass…',
       oninput: e => { S.draft = e.target.value.replace(/\n/g, ' '); }, onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); submitLie(); } } });
     ta.value = S.draft;
-    out.push(h('div', { class: 'scene writing' }, quill(), h('div', { class: 'sheet' }, roundLine(), opening(), h('div', { class: 'gap' }),
+    out.push(h('div', { class: 'scene writing' }, h('div', { class: 'sheet' }, creature(), roundLine(), opening(), h('div', { class: 'gap' }),
       ta, h('p', { class: 'msg', 'data-role': 'liemsg', 'aria-live': 'polite' }),
       h('button', { class: 'btn wide', onclick: submitLie, text: 'Hand in my ending' }),
       h('p', { class: 'muted small', style: 'margin:10px 0 0', text: 'The first capital and any final full stop are tidied for everyone, so they won\'t give you away.' }))));
   } else {
-    out.push(h('div', { class: 'scene writing' }, quill(), h('div', { class: 'sheet' }, roundLine(), opening(), verse(H.tidy([p.lie]), 'lead mine'), h('div', { class: 'gap' }),
+    out.push(h('div', { class: 'scene writing' }, h('div', { class: 'sheet' }, creature(), roundLine(), opening(), verse(H.tidy([p.lie]), 'lead mine'), h('div', { class: 'gap' }),
       h('button', { class: 'btn ghost', onclick: () => { S.editing = true; S.draft = p.lie; paint(true); }, text: 'Change my ending' }))));
   }
   out.push(h('div', { class: 'sheet' }, h('h3', { text: 'Handed in' }), rosterBox('lies')));
@@ -278,7 +287,7 @@ function vVote() {
     return h('div', { class: 'opt', 'data-oid': o.oid }, verse(o.lines), own ? h('p', { class: 'own', text: 'Yours' }) : !joined() ? null
       : h('div', { class: 'picks', style: knew ? 'grid-template-columns:1fr' : null }, knew ? null : pick(o, 'real', mine === o.oid, guess, 'The real one', seal), pick(o, 'fav', fav === o.oid, favour, 'My favourite', wreath)));
   };
-  const out = [h('div', { class: 'sheet' }, roundLine(), opening(),
+  const out = [h('div', { class: 'sheet' }, creature(), roundLine(), opening(),
     knew ? h('div', { class: 'note', text: 'You wrote the real ending. That\'s ' + R.truthPoints + ' points, and you only need to pick a favourite.' }) : null)];
   out.push(h('div', { class: 'sheet' }, h('h3', { text: !joined() ? 'The endings' : knew ? 'Pick your favourite' : 'Pick the real one and your favourite' }), knew || !joined() ? null : h('p', { class: 'muted small', text: 'They can be the same one.' }), G.options.map(opt)));
   if (!joined()) out.push(joinSheet('Join now and you can vote this round.'));
@@ -290,7 +299,7 @@ function vReveal() {
   const G = S.G, p = poem(), res = G.results, rowOf = {}; res.rows.forEach(r => { rowOf[r.oid] = r; });
   const truth = G.options.find(o => o.kind === 'truth'), win = G.options.filter(o => res.laureates.includes(o.oid));
   const by = o => o.kind === 'truth' ? p.ref : o.kind === 'house' ? 'the serpent' : list(o.authors);
-  const out = [h('div', { class: 'sheet' }, roundLine(), verse([p.p], 'lead drop'), verse(truth.lines, 'lead real'),
+  const out = [h('div', { class: 'sheet' }, creature(), roundLine(), verse([p.p], 'lead drop'), verse(truth.lines, 'lead real'),
     h('p', { class: 'attrib', text: p.ref + ', King James Version' }), p.n ? h('p', { class: 'note', text: p.n }) : null)];
   if (win.length) out.push(h('div', { class: 'sheet laureate' }, wreath(), h('div', { text: win.length > 1 ? 'Jointly canonised' : 'Canonised this round' }),
     h('h2', { text: win.map(by).join(' and ').replace(/^t/, 'T') }), h('div', { class: 'muted', text: plural(rowOf[win[0].oid].fans.length, 'favourite vote') + (win.length > 1 ? ' each' : '') }), win.length === 1 ? verse(win[0].lines) : null));
@@ -317,7 +326,7 @@ function vReveal() {
 function vFinal() {
   const G = S.G, sc = G.scores || {}, ids = players(), top = Math.max(0, ...ids.map(id => sc[id] || 0)), winners = ids.filter(id => (sc[id] || 0) === top), aw = H.awards(G.stats);
   const award = (label, a, unit) => a ? [h('dt', { text: label }), h('dd', { text: list(a.ids) + ', ' + unit(a.value) + (a.ids.length > 1 ? ' each' : '') })] : null;
-  return [h('div', { class: 'scene' }, quill(), h('div', { class: 'sheet title' }, h('h1', { style: 'font-size:clamp(38px,11vw,60px)', text: list(winners) + (winners.length > 1 ? ' tie' : ' wins') }), h('p', { text: 'With ' + plural(top, 'point') + (winners.length > 1 ? ' each.' : '.') }))),
+  return [h('div', { class: 'scene' }, h('div', { class: 'sheet title' }, h('h1', { class: 'winner', text: list(winners) + (winners.length > 1 ? ' tie' : ' wins') }), h('p', { text: 'With ' + plural(top, 'point') + (winners.length > 1 ? ' each.' : '.') }))),
     h('div', { class: 'sheet' }, h('h3', { text: 'Final scores' }), standings(),
       h('dl', { class: 'awards' }, award('Most often canonised', aw.laureate, n => plural(n, 'round')), award('Falsest prophet', aw.forger, n => 'fooled ' + plural(n, 'believer')), award('Best Bible scholar', aw.scholar, n => 'spotted ' + plural(n, 'real verse')))),
     isHost() ? hostBar('Play again', playAgain) : h('div', { class: 'sheet' }, h('p', { style: 'margin:0', text: 'Waiting for ' + nameOf(G.hostId) + ' to start another game.' }))];

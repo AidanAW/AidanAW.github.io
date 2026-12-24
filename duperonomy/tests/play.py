@@ -23,7 +23,7 @@ with sync_playwright() as pw:
     for p, n in ((B, 'Bea'), (C, 'Cal')): p.goto(U + '#' + code); p.wait_for_selector('#nick'); p.fill('#nick', n); p.click('button:has-text("Join")')
     W(700); ok('lobby shows 3 players', A.locator('[data-role=lobby] .chip').count() == 3); shot(A, 'lobby')
     A.click('.seg button:has-text("3")'); A.click('text=Start the game'); W(600)
-    DB = lambda: json.loads(A.evaluate('localStorage.fakedb'))['chapter']
+    DB = lambda: json.loads(A.evaluate('localStorage.fakedb'))['duperonomy']
     G = lambda: json.loads(DB()['rooms'][code]['game']['json'])
     g = G(); poem = A.evaluate(f"WORSE_VERSES.find(p=>p.id==='{g['poemId']}')")
     ok('3 different poems', len(set(g['order'])) == 3); ok('poem marked played', g['poemId'] in DB()['played'])

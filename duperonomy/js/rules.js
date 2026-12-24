@@ -1,4 +1,4 @@
-// Chapter and Worse rules. Pure functions: no Firebase, no screen. Runs in the browser and in Node for tests.
+// Duperonomy rules. Pure functions: no Firebase, no screen. Runs in the browser and in Node for tests.
 (function (root) {
   const RULES = { truthPoints: 3, foolPoints: 2, favPoints: 2, maxLine: 160, maxPlayers: 8, minOptions: 5 };
 

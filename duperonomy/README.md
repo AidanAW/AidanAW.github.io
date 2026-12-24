@@ -1,4 +1,4 @@
-# Chapter and Worse
+# Duperonomy
 
 A variant of Stanza and Deliver, for 2 to 8 players. Everyone sees the start of a real King James Bible verse, forges the ending, then tries to spot the real one and votes for a favourite.
 
@@ -29,4 +29,4 @@ The build stops if any real verse doesn't match the King James text word for wor
 
 ## Data
 
-Everything lives under `chapter/` in Firebase: `rooms`, `played`, `answers` (round log, no names) and `notes`. The last three are publicly readable.
+Everything lives under `duperonomy/` in Firebase: `rooms`, `played`, `answers` (round log, no names) and `notes`. The last three are publicly readable.
