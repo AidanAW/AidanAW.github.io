@@ -519,3 +519,162 @@ F: they were both still talking of the seating.
 F: he had a wife, and a headache, and eleven goats.
 F: her father sent him the reckoning for the wine.
 N: He worked another seven years.
+
+# ---- Rude ones. "rude" in the header lets the host switch them off. ----
+
+horses | Ezekiel 23:20 | rude
+S: God complains about a woman who stands for Jerusalem, and her lovers in Egypt.
+P: For she doted upon their paramours,
+T: whose flesh is as the flesh of asses, and whose issue is like the issue of horses.
+F: which were as cedars before noon, and as reeds after supper.
+F: and they came in unto her by companies, and the bed was reproved.
+F: whose loins were as the pillars of Memphis, and their manners likewise.
+
+roes | Song of Solomon 7:3 | rude
+S: A love poem.
+P: Thy two breasts are like
+T: two young roes that are twins.
+F: the domes of Tirzah, when the sun is behind them.
+F: two loaves that rise together, and I am a hungry man.
+F: watchmen upon the wall, and neither of them sleepeth.
+
+palm | Song of Solomon 7:8 | rude
+S: A love poem. He has just told her that she's as tall as a palm tree.
+P: I said, I will go up to the palm tree,
+T: I will take hold of the boughs thereof: now also thy breasts shall be as clusters of the vine.
+F: and I will not come down until I have found both the coconuts.
+F: and thou shalt sway, my beloved, and I shall cling, and we shall both cry out.
+F: and tarry there until the morning, though my knees be sore.
+
+hole | Song of Solomon 5:4 | rude
+S: A love poem. She's in bed, and he has turned up in the night.
+P: My beloved put in his hand by the hole of the door,
+T: and my bowels were moved for him.
+F: and it was not the door, but I corrected him not.
+F: and I said, Thy hand is cold; put it back until it be warm.
+F: and he was there a great while, for it was stuck.
+
+onan | Genesis 38:9 | rude
+S: Onan has been told to father a child for his dead brother, with his brother's widow.
+P: And it came to pass, when he went in unto his brother's wife,
+T: that he spilled it on the ground.
+F: that he called upon his brother's name, and all was ended.
+F: that he wept, and she patted him upon the back.
+F: that he kept on his sandals, and she held it against him.
+N: God kills him for it, which gave English the word "onanism".
+
+secrets | Deuteronomy 25:11 | rude
+S: A law about a very specific situation.
+P: When men strive together one with another, and the wife of the one draweth near for to deliver her husband out of the hand of him that smiteth him,
+T: and putteth forth her hand, and taketh him by the secrets.
+F: and her raiment falleth, and both men cease to strive.
+F: and smiteth her husband also, because it is a long time that she hath wished to.
+F: and sitteth upon him, until his face be blue.
+N: The penalty is losing the hand.
+
+stones | Deuteronomy 23:1 | rude
+S: A rule about who may join the congregation.
+P: He that is wounded in the stones,
+T: or hath his privy member cut off, shall not enter into the congregation of the LORD.
+F: shall sit upon a cushion, and none shall ask him wherefore.
+F: shall shew the priest, and the priest shall wince.
+F: let him walk slowly behind the camp, and sing in the higher part.
+
+dowry | 1 Samuel 18:25 | rude
+S: David would like to marry King Saul's daughter.
+P: The king desireth not any dowry,
+T: but an hundred foreskins of the Philistines.
+F: but that thou shouldest shew him what thou hast, and he shall judge.
+F: for he hath heard her snore, and thinketh it only fair.
+F: save this, that ye do it quietly, for his chamber is beneath.
+N: David brings two hundred, to be safe.
+
+behind | Exodus 33:23 | rude
+S: Moses has asked to see God's glory.
+P: And I will take away mine hand, and thou shalt see
+T: my back parts: but my face shall not be seen.
+F: more than thy wife hath shewn thee, and thou shalt be sore amazed.
+F: that I am not circumcised, for who should have done it?
+F: what no man hath seen, and then thou shalt put thy clothes on again.
+
+mandrakes | Genesis 30:16 | rude
+S: Jacob has two wives, who are sisters and rivals. Leah meets him as he comes in from work.
+P: Thou must come in unto me;
+T: for surely I have hired thee with my son's mandrakes.
+F: for it is Tuesday, and Rachel hath a headache.
+F: for I have washed, and thou hast no excuse.
+F: and be not so swift as thou wast at the last new moon.
+N: She had just traded the mandrakes to Rachel for a night with him. Nobody had asked Jacob.
+
+rabshakeh | 2 Kings 18:27 | rude
+S: An Assyrian officer is shouting threats at Jerusalem. He's been asked to keep his voice down, because the men on the wall can hear.
+P: Hath he not sent me to the men which sit on the wall,
+T: that they may eat their own dung, and drink their own piss with you?
+F: whose mothers I knew in Nineveh, and one of their fathers also?
+F: that they may see how great a thing the Assyrian hath beneath his skirt?
+F: whose breeches I can smell from hence, and it is not yet noon?
+
+wall | 1 Samuel 25:22 | rude
+S: David swears to wipe out every male in a rude man's household.
+P: So and more also do God unto the enemies of David, if I leave of all that pertain to him by the morning light
+T: any that pisseth against the wall.
+F: one that can still sit down upon a camel.
+F: two stones together, and I speak not of the house.
+F: a man with his breeches dry.
+N: That's how the King James Bible says "any man". The phrase turns up six times.
+
+neighed | Jeremiah 5:8 | rude
+S: Jeremiah on the men of Jerusalem.
+P: They were as fed horses in the morning:
+T: every one neighed after his neighbour's wife.
+F: they rose before the sun, and their wives feigned sleep.
+F: there was not a robe in the city that hung straight.
+F: and as sleeping dogs by the evening, and their wives were content.
+
+burn | 1 Corinthians 7:9 | rude
+S: Paul, who would rather everyone stayed single like him, gives some marriage advice.
+P: But if they cannot contain, let them marry:
+T: for it is better to marry than to burn.
+F: and within the year they shall contain very well.
+F: for the walls are thin, and I am trying to write.
+F: but not on a Sunday, and not in Corinth.
+
+hind | Proverbs 5:19 | rude
+S: A father advises his son to stick with his wife.
+P: Let her be as the loving hind and pleasant roe;
+T: let her breasts satisfy thee at all times; and be thou ravished always with her love.
+F: and be thou as the ox, slow and steady, and stop when she biddeth thee.
+F: mount not the neighbour's camel, though it kneel for thee.
+F: and ask her whether she be finished, for thou wilt not know it of thyself.
+
+sporting | Genesis 26:8 | rude
+S: Isaac has been telling everyone that Rebekah is his sister.
+P: Abimelech king of the Philistines looked out at a window, and saw, and, behold,
+T: Isaac was sporting with Rebekah his wife.
+F: it was a very strange way to greet a sister.
+F: Isaac was upon the well, and Rebekah upon Isaac, and the bucket was cast aside.
+F: they saw him also, and Isaac waved.
+
+wipeth | Proverbs 30:20 | rude
+S: One of the wonders of the world, according to a wise man.
+P: Such is the way of an adulterous woman;
+T: she eateth, and wipeth her mouth, and saith, I have done no wickedness.
+F: she cometh in by the window, and saith, What a wind there is.
+F: she calleth out the wrong name, and saith that it is Hebrew.
+F: she goeth forth to borrow salt, and returneth at dawn without it.
+
+knives | Joshua 5:3 | rude
+S: Joshua has a big job to do before the battle of Jericho.
+P: And Joshua made him sharp knives,
+T: and circumcised the children of Israel at the hill of the foreskins.
+F: and shewed them unto the men, and the men remembered that they had oxen to feed.
+F: and every man covered himself with both hands, and walked backward.
+F: and said, Who shall be first? And there was a great looking at sandals.
+
+uncovered | 2 Samuel 6:20 | rude
+S: King David has danced through the streets in very little. His wife Michal is waiting at home.
+P: How glorious was the king of Israel to day,
+T: who uncovered himself to day in the eyes of the handmaids of his servants.
+F: and how small, said the maidens, for it was a cold day.
+F: whose ephod flew up at every turning, that the lame did see it and leap.
+F: and I have had it from nine women already, with measurements.

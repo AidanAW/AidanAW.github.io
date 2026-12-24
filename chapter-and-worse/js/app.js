@@ -35,7 +35,7 @@ function h(tag, props, ...kids) {
 
 /* ---------- State ---------- */
 const S = { uid: null, room: '', G: null, rev: 0, P: {}, played: {}, dict: null, ready: false, online: true,
-  nick: store.get('name', ''), codeIn: '', draft: '', editing: false, lieMsg: '', oddOk: '', rounds: 5, confirm: null, toast: '', notice: '', busy: false };
+  nick: store.get('name', ''), codeIn: '', draft: '', editing: false, lieMsg: '', oddOk: '', rounds: 5, rude: store.get('rude', true), confirm: null, toast: '', notice: '', busy: false };
 let listeners = [];
 
 const me = () => S.P[S.uid];
@@ -122,9 +122,10 @@ const freshGame = () => ({ v: 1, gid: 'g' + Date.now().toString(36), hostId: S.u
 
 /* ---------- Host actions ---------- */
 function markPlayed(id) { S.played[id] = Date.now(); db.ref(ROOT + 'played/' + id).set(S.played[id]).catch(() => {}); }
+const bank = () => POEMS.filter(p => S.rude || !p.x);
 function start() {
   if (!isHost()) return;
-  const order = H.pickVerses(POEMS, S.played, S.rounds);
+  const order = H.pickVerses(bank(), S.played, S.rounds);
   markPlayed(order[0]);
   writeGame({ phase: 'write', round: 1, totalRounds: order.length, order, poemId: order[0], options: [], truthers: [], results: null, scores: {}, stats: {} });
 }
@@ -237,7 +238,7 @@ function shareButton() {
 }
 const joinSheet = why => h('div', { class: 'sheet' }, why ? h('p', { text: why }) : null, nameField(), h('div', { class: 'gap' }), h('button', { class: 'btn wide', onclick: () => joinRoom(S.room), text: 'Join the game' }));
 function vLobby() {
-  const fresh = POEMS.filter(p => !S.played[p.id]).length;
+  const fresh = bank().filter(p => !S.played[p.id]).length;
   const out = [h('div', { class: 'scene' }, quill(), h('div', { class: 'sheet' }, h('h2', { text: 'Room code' }), h('div', { class: 'code', text: S.room }),
     h('p', { class: 'muted', text: 'Friends join with this code or the link.' }), shareButton(),
     h('h3', { style: 'margin-top:20px', text: 'Players' }), rosterBox('lobby')))];
@@ -245,7 +246,9 @@ function vLobby() {
   if (!isHost()) return out.concat(h('div', { class: 'sheet' }, h('p', { style: 'margin:0', text: 'You\'re in. Waiting for ' + nameOf(S.G.hostId) + ' to start.' })), howTo());
   return out.concat(h('div', { class: 'sheet' }, h('h3', { text: 'Rounds' }),
     h('div', { class: 'seg' }, [3, 5, 8].map(n => h('button', { class: S.rounds === n ? 'on' : '', 'aria-pressed': String(S.rounds === n), onclick: () => { S.rounds = n; paint(true); }, text: String(n) }))),
-    h('p', { class: 'muted small', style: 'margin:0', text: fresh + ' of ' + POEMS.length + ' verses never played. Those come first. With fewer than four players, the serpent adds fakes of its own.' })),
+    h('h3', { text: 'Rude verses' }),
+    h('div', { class: 'seg' }, [[true, 'In'], [false, 'Out']].map(([v, t]) => h('button', { class: S.rude === v ? 'on' : '', 'aria-pressed': String(S.rude === v), onclick: () => { S.rude = v; store.set('rude', v); paint(true); }, text: t }))),
+    h('p', { class: 'muted small', style: 'margin:0', text: fresh + ' of ' + bank().length + ' verses never played. Those come first. With fewer than four players, the serpent adds fakes of its own.' })),
     howTo(), hostBar('Start the game', start));
 }
 function vWrite() {
@@ -325,7 +328,7 @@ const vMessage = (title, body) => [h('div', { class: 'sheet' }, h('h2', { text: 
 let lastKey = '', toastFor = '';
 function viewKey() {
   const G = S.G, p = me();
-  return [S.ready, S.room, S.busy, G && [G.phase, G.round, G.gid, G.hostId], joined(), p && [p.lieR, p.lie, p.voteR, p.vote, p.favR, p.fav], S.editing, S.rounds, S.confirm, S.notice,
+  return [S.ready, S.room, S.busy, G && [G.phase, G.round, G.gid, G.hostId], joined(), p && [p.lieR, p.lie, p.voteR, p.vote, p.favR, p.fav], S.editing, S.rounds, S.rude, S.confirm, S.notice,
     G && G.phase === 'lobby' && Object.keys(S.played).length, G && G.phase === 'final' && players().join()].join('|');
 }
 function paint(force) {

@@ -19,7 +19,7 @@ for ln, line in enumerate((root / 'tools/verses.txt').read_text(encoding='utf-8'
     if not line or line.startswith('#'): continue
     m = re.match(r'^([SPTFN]): (.*)$', line)
     if not m:
-        i, ref = line.split(' | '); cur = dict(id=i, ref=ref, f=[]); verses.append(cur); continue
+        i, ref, *flag = line.split(' | '); assert flag in ([], ['rude']), line; cur = dict(id=i, ref=ref, f=[], **({'x': 1} if flag else {})); verses.append(cur); continue
     k, v = m[1].lower(), m[2]
     if k in 'tf': assert len(v) <= 160, f'line {ln}: too long ({len(v)})'
     if k == 'f': cur['f'].append(v)
