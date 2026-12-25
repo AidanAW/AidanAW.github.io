@@ -126,4 +126,12 @@ it('book',`<g transform="rotate(8 60 60)">${box(28,18,62,84,'#3d3566',5,2)}${box
 it('plate',el(60,64,44,36,'#e6dcc6',5)+el(60,64,27,21,'#cfc2a6',3)+ln('M12 30V96M108 30V96','#b9b9c4',7)+ln('M6 28v16M18 28v16M108 28q10 14 0 30','#b9b9c4',5));
 it('candle',candle(60,88,1.45));
 it('whisper',cool+`<path d="M24 70Q24 34 60 34Q96 34 96 62Q96 86 64 86Q42 86 42 68Q42 54 60 54Q72 54 72 64" fill="none" stroke="${SI}" stroke-width="16" stroke-linecap="round"/><path d="M24 70Q24 34 60 34Q96 34 96 62Q96 86 64 86Q42 86 42 68Q42 54 60 54Q72 54 72 64" fill="none" stroke="${SP}" stroke-width="8" stroke-linecap="round"/>`);
+// curses: the haze, eyes in it when it's live, and the ghost forming. Fire leaves a scorch mark.
+{let s=5,o='';const q=()=>(s=(s*16807)%2147483647)/2147483647;for(let i=0;i<26;i++)o+=`<ellipse cx="${q()*300}" cy="${q()*300}" rx="${55+q()*70}" ry="${22+q()*28}" fill="${['#7a5cc0','#5fae8f','#9b86d8','#3c3a7a'][i%4]}" opacity="${.2+q()*.24}"/>`;
+out['haze.webp']=[svg(300,300,'0 0 300 300',`<filter id="hb"><feGaussianBlur stdDeviation="15"/></filter><clipPath id="hc"><rect x="6" y="6" width="288" height="288" rx="26"/></clipPath><g clip-path="url(#hc)"><g filter="url(#hb)">${o}</g></g>`),300,300,1]}
+const EYES='<ellipse cx="-13" cy="-4" rx="7" ry="10" fill="#ff5a4a"/><ellipse cx="13" cy="-4" rx="7" ry="10" fill="#ff5a4a"/>',mid2=g=>[svg(220,220,'-100 -100 200 200',g),220,220,1];
+out['live.webp']=mid2(`<circle r="70" fill="#2a1d66" opacity=".55"/>${EYES}`);
+out['swirl.webp']=mid2(`<circle r="92" fill="#4a35a0" opacity=".5"/>`+[[74,10,.55,0],[56,10,.75,70],[38,9,.95,150]].map(([r,w,a,t])=>`<path d="M${r} 0A${r} ${r*.62} 0 1 1 ${-r*.3} ${-r*.59}" transform="rotate(${t})" fill="none" stroke="#d9d2ff" stroke-width="${w}" stroke-linecap="round" opacity="${a}"/>`).join('')+EYES);
+out['scorch.webp']=mid2('<filter id="sb"><feGaussianBlur stdDeviation="5"/></filter><g filter="url(#sb)"><ellipse rx="42" ry="34" fill="#0a0608" opacity=".85"/><path d="M-60 -10L-20 0M58 16L20 4M-30 48L-8 20M34 -46L10 -16" stroke="#0a0608" stroke-width="13" opacity=".7"/></g>');
+it('match',`<g transform="rotate(24 60 60)">${box(53,40,14,70,'#d9b070',4)}<ellipse cx="60" cy="32" rx="16" ry="21" fill="#e8452f" stroke="${INK}" stroke-width="5"/><ellipse cx="55" cy="26" rx="4" ry="6" fill="#ffb8a0"/></g>`);
 fs.writeFileSync(process.argv[2],JSON.stringify(out));

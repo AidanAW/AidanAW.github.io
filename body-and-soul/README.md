@@ -13,11 +13,11 @@ A co-op haunted house game for two phones, or one person practising both parts. 
 - `js/sound.js`: every sound, made on the spot.
 - `img/`: made by `node tools/art.js /tmp/art.json && python3 tools/shoot.py /tmp/art.json`. If you move furniture in `engine.js`, move it in `tools/art.js` too.
 
-Numbers to tune (sight, tether, actions, ghost die, nerve) are at the top of `js/engine.js`.
+Numbers to tune (sight, tether, actions, limits, fire, noise, ghost die, nerve) are at the top of `js/engine.js`. If you change the rules, raise `VERSION` at the bottom of that file, so games already under way are retired, and the `?v=` numbers in `index.html`.
 
 ## Data
 
-Rooms are under `bodysoul/rooms/` in Firebase. Playtest notes go to `bodysoul/notes/`, and every game's moves to `bodysoul/logs/` (after each turn). `node tests/replay.js log.json` replays a log exactly. If you change `engine.js`, raise `VERSION` in `js/app.js` and the `?v=` numbers in `index.html`. The permissions are the `"bodysoul"` block in `../firebase-rules.json`.
+Rooms are under `bodysoul/rooms/` in Firebase. Playtest notes go to `bodysoul/notes/`, and every game's moves to `bodysoul/logs/` (after each turn). `node tests/replay.js log.json` replays a log exactly. The permissions are the `"bodysoul"` block in `../firebase-rules.json`.
 
 ## Tests
 

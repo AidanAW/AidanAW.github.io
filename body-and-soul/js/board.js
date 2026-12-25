@@ -31,13 +31,13 @@ const HTML = `<svg id="svg" role="img" aria-label="The board. Tap a square to pl
 function mount(el, onTap, onNote) {
   el.innerHTML = HTML; tok = {}; built = ''; drawing = null; cam = null; mapOn = false; cc = null; W = null; shot = null; was = { view: null, set: new Set() }; moving.clear();
   $('tokens').innerHTML = '<path id="th" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="2 12" opacity=".9"/>';
-  for (const n of ['soul', 'ghost', 'body']) { const g = document.createElementNS(NS, 'g'); g.dataset.t = n; g.innerHTML = `<ellipse rx="30" ry="9" cy="6" fill="#000" opacity=".45"/><g><image href="img/${n}.webp" x="-140" y="-230" width="280" height="300"/><g></g></g>`; $('tokens').append(g); tok[n] = { g, sh: g.firstChild, art: g.lastChild, load: g.lastChild.lastChild, x: 0, y: 0, lift: 0, sx: 1, sy: 1, rot: 0, op: 1 }; }
+  for (const n of ['child', 'soul', 'ghost', 'body']) { const g = document.createElementNS(NS, 'g'); g.dataset.t = n; g.innerHTML = `<ellipse rx="30" ry="9" cy="6" fill="#000" opacity=".45"/><g>${n === 'child' ? '<image href="img/i-shadow.webp" x="-42" y="-76" width="84" height="84"/>' : `<image href="img/${n}.webp" x="-140" y="-230" width="280" height="300"/>`}<g></g></g>`; $('tokens').append(g); tok[n] = { g, sh: g.firstChild, art: g.lastChild, load: g.lastChild.lastChild, x: 0, y: 0, lift: 0, sx: 1, sy: 1, rot: 0, op: 1 }; }
   $('map').onclick = () => { mapOn = !mapOn; cam = null; draw(); }; $('centre').onclick = () => { cam = null; draw(); }; $('jot').onclick = onNote;
   const s = $('svg'); let drag = null;
   s.onpointerdown = e => { const v = camera(); drag = { x: e.clientX, y: e.clientY, c: [v[0] + v[2] / 2, v[1] + v[3] / 2], s: v[2] / s.clientWidth, moved: false }; s.setPointerCapture(e.pointerId); };
   s.onpointermove = e => { if (!drag || mapOn) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && Math.hypot(dx, dy) < 9) return; drag.moved = true; cam = [Math.max(0, Math.min(G.size[0] * 300, drag.c[0] - dx * drag.s)), Math.max(0, Math.min(G.size[1] * 300, drag.c[1] - dy * drag.s))]; s.setAttribute('viewBox', camera().join(' ')); $('centre').hidden = false; };
   s.onpointercancel = () => { drag = null; };
-  s.onpointerup = e => { const d = drag; drag = null; if (!d || d.moved || !G) return; const b = s.getBoundingClientRect(), v = camera(), X = v[0] + (e.clientX - b.left) * v[2] / b.width, Y = v[1] + (e.clientY - b.top) * v[3] / b.height; mapOn = false; onTap([Math.floor(X / 100), Math.floor(Y / 100)], R.doors(G).find(q => Math.abs(q.x - X) < 46 && Math.abs(q.y - Y) < 58)); draw(); };
+  s.onpointerup = e => { const d = drag; drag = null; if (!d || d.moved || !G) return; const b = s.getBoundingClientRect(), v = camera(), X = v[0] + (e.clientX - b.left) * v[2] / b.width, Y = v[1] + (e.clientY - b.top) * v[3] / b.height; mapOn = false; onTap([Math.floor(X / 100), Math.floor(Y / 100)], R.doors(G).find(q => Math.abs(q.x - X) < 50 && Math.abs(q.y - Y) < 60)); draw(); };
 }
 
 /* ---------- Drawing ---------- */
@@ -62,12 +62,18 @@ function draw() {
   if (was.view === me && !mapOn) { const n = [...mine].filter(q => !was.set.has(q)); if (n.length && n.length < 60) fx(n.map(q => { const [x, y] = unk(q); return `<rect class="veil" x="${x * 100}" y="${y * 100}" width="100" height="100"/>`; }).join(''), 420); } was = { view: me, set: mine };
   let t = ''; for (const d of R.doors(G)) t += `<image href="img/door.webp" x="${d.x - 42}" y="${d.y - 52}" width="84" height="105"/>`;
   for (const p of G.glow) t += pic('glow', p, .95);
-  if (me === 'body') { for (const id of G.cursed) if (G.known.includes(id)) { const c = R.sq(G.T[id], 4); if (mine.has(k(c))) t += pic('claws', c); } for (const b of G.boxes) if (mine.has(k(b))) t += pic('matches', b); }
-  else { for (const b of G.trail) if (mine.has(k(b))) t += pic('blob', b); for (const r of R.live(G)) if (r.id === 'whispers') for (const p of r.d.at) if (R.tileAt(G, p) && nearly(mine, p)) t += icon('whisper', p); }
-  for (const id in G.items) if (R.ITEMS[id].realm === me && R.tileAt(G, G.items[id])) { const on = mine.has(k(G.items[id])); if (on || G.met.includes(id)) t += icon(id, G.items[id], on ? 1 : .45); }
-  if (me === 'soul' && !extra.busy && !R.inWall(G)) for (const q of R.touching(G, G.soul)) { const [x, y] = mid(q); t += `<path d="M${x} ${y - 46}q3 15 18 18q-15 3 -18 18q-3 -15 -18 -18q15 -3 18 -18Z" fill="#9ff0e4" stroke="${INK}" stroke-width="4"/>`; }
-  if (G.lure) { const [x, y] = mid(G.lure.at); t += pic(G.lure.kind, G.lure.at, .95) + `<g transform="translate(${x + 34} ${y - 34})"><circle r="21" fill="#eadfc4" stroke="${INK}" stroke-width="4"/><text y="10" text-anchor="middle" font-family="Averia" font-weight="700" font-size="29" fill="${INK}">${G.lure.turns}</text></g>`; } $('things').innerHTML = t;
+  for (const id of G.cursed) if (G.known.includes(id)) { const q = G.T[id], c = mid(R.sq(q, 4)), on = me === 'soul' && R.seesLive(G, id) && G.live.includes(id), up = on && G.woken.includes(id); t += `<image class="haze" href="img/haze.webp" x="${q.c * 300}" y="${q.r * 300}" width="300" height="300"/>`; if (on) t += `<image class="${up ? 'forming' : ''}" href="img/${up ? 'swirl' : 'live'}.webp" x="${c[0] - 100}" y="${c[1] - 100}" width="200" height="200"/>`; }
+  for (const s in G.scorch) if (G.scorch[s] > G.turn && R.tileAt(G, unk(s))) { const [x, y] = mid(unk(s)); t += `<image href="img/scorch.webp" x="${x - 60}" y="${y - 60}" width="120" height="120"/><text x="${x}" y="${y + 9}" text-anchor="middle" font-family="Averia" font-weight="700" font-size="26" fill="#c9b9a0">${G.scorch[s] - G.turn}</text>`; }
+  const kit = G.T[R.find(G, 'Kitchen')]; if (G.known.includes(kit.c + ',' + kit.r)) { const [x, y] = mid(R.sq(kit, 0)); t += `<g transform="translate(${x + 4} ${y - 30})"><circle r="27" fill="#eadfc4" stroke="${INK}" stroke-width="5"/><image href="img/i-match.webp" x="-23" y="-23" width="46" height="46"/></g>`; }
+  if (me === 'soul') for (const r of R.live(G)) if (r.id === 'whispers') for (const p of r.d.at) if (R.tileAt(G, p) && nearly(mine, p)) t += icon('whisper', p);
+  for (const id in G.items) if (id !== 'shadow' && R.ITEMS[id].realm === me && R.tileAt(G, G.items[id])) { const on = mine.has(k(G.items[id])); if (on || G.met.includes(id)) t += icon(id, G.items[id], on ? 1 : .45); }
+  const badge = (p, n) => { const [x, y] = mid(p); return `<g transform="translate(${x + 34} ${y - 34})"><circle r="21" fill="#eadfc4" stroke="${INK}" stroke-width="4"/><text y="10" text-anchor="middle" font-family="Averia" font-weight="700" font-size="29" fill="${INK}">${n}</text></g>`; };
+  if (G.summon && G.summon.why === 'bones' && me === 'soul' && mine.has(k(G.summon.at))) { const [x, y] = mid(G.summon.at); t += `<image class="forming" href="img/swirl.webp" x="${x - 75}" y="${y - 75}" width="150" height="150" opacity=".8"/>`; }
+  if (G.lure) t += pic('rattle', G.lure.on, .95) + badge(G.lure.on, G.lure.turns); if (G.fire) t += pic('fire', G.fire.at, 1) + badge(G.fire.at, G.fire.turns);
+  for (const w of ['body', 'soul']) if (G.marks[w]) { const [x, y] = mid(G.marks[w]); t += `<g class="mark" transform="translate(${x} ${y})"><path d="M-40 -22V-40H-22M22 -40H40V-22M40 22V40H22M-22 40H-40V22" fill="none" stroke="${INK}" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="M-40 -22V-40H-22M22 -40H40V-22M40 22V40H22M-22 40H-40V22" fill="none" stroke="${HUE[w]}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></g>`; }
+  $('things').innerHTML = t;
   let a = ''; if (extra.mode === 'throw') for (const s of R.throwable(G)) { const [x, y] = unk(s); a += `<rect x="${x * 100 + 12}" y="${y * 100 + 12}" width="76" height="76" rx="12" fill="#ff9d3a33" stroke="#ffb45a" stroke-width="4"/>`; }
+  if (extra.mode === 'rattle') for (const s of R.rattles(G)) { const [x, y] = mid(unk(s)); a += `<circle cx="${x}" cy="${y}" r="45" fill="#9ff0e433" stroke="#9ff0e4" stroke-width="6" stroke-dasharray="10 9"/>`; }
   const P = extra.plan || W;
   if (P && P.path && P.path.length) { const o = P.from || 0, c = HUE[P.who], last = P.path.length - 1, pts = [G[P.who], ...P.path].map(p => mid(p).join(' ')).join('L');
     a += `<g opacity="${P.who === me ? 1 : .75}"><path d="M${pts}" fill="none" stroke="${INK}" stroke-width="16" stroke-linejoin="round" stroke-linecap="round" opacity=".6"/><path d="M${pts}" fill="none" stroke="${c}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="1 17"/>` + P.path.map((p, i) => { const [x, y] = mid(p), e = i === last; return `<circle cx="${x}" cy="${y}" r="${e ? 27 : 17}" fill="${P.bad ? '#a3152e' : c}" stroke="${INK}" stroke-width="4"/><text x="${x}" y="${y + (e ? 13 : 8)}" text-anchor="middle" font-family="Averia" font-weight="700" font-size="${e ? 36 : 23}" fill="${P.bad ? '#fff' : INK}">${i + 1 + o}</text>`; }).join('') + '</g>'; }
@@ -75,8 +81,9 @@ function draw() {
   const col = same(G.body, G.soul) ? .24 : 0;
   if (!moving.has('body')) pose('body', { x: G.body[0] - col, y: G.body[1], lift: 0, rot: 0 }); if (!moving.has('soul')) pose('soul', { x: G.soul[0] + col, y: G.soul[1], lift: 0, rot: 0, sx: 1, sy: 1, op: R.inWall(G) ? .65 : 1 });
   const h = G.hold[me]; for (const n of ['body', 'soul']) tok[n].load.innerHTML = n === me && h ? `<image href="img/i-${h}.webp" x="14" y="-52" width="58" height="58"/>` : '';
-  const g = extra.bare || me === 'soul' && mine.has(k(G.ghost)), at = g ? G.ghost : me === 'soul' ? G.seen : null; if (!moving.has('ghost')) { if (at) pose('ghost', { x: at[0], y: at[1], lift: 0, rot: 0, sx: 1, sy: 1 }); pose('ghost', { op: !at ? 0 : g ? 1 : .32 }); }
-  ['body', 'soul', 'ghost'].sort((p, q) => tok[p].y - tok[q].y).forEach(n => $('tokens').append(tok[n].g)); follow();
+  const g = extra.bare || (me === 'soul' ? R.spotted(G) : R.mirrored(G)), at = g ? G.ghost : me === 'soul' ? G.seen : null; if (!moving.has('ghost')) { if (at) pose('ghost', { x: at[0], y: at[1], lift: 0, rot: 0, sx: 1, sy: 1 }); pose('ghost', { op: !at ? 0 : g ? 1 : .32 }); }
+  const kid = G.items.shadow; if (!moving.has('child')) { const on = me === 'soul' && kid && R.tileAt(G, kid), sure = on && mine.has(k(kid)); if (on) pose('child', { x: kid[0], y: kid[1], lift: 0, rot: 0, sx: 1, sy: 1 }); pose('child', { op: !on ? 0 : sure ? 1 : G.met.includes('shadow') ? .45 : 0 }); }
+  ['child', 'body', 'soul', 'ghost'].sort((p, q) => tok[p].y - tok[q].y).forEach(n => $('tokens').append(tok[n].g)); follow();
   $('centre').hidden = !cam || mapOn; $('map').textContent = mapOn ? 'Close map' : 'Map'; $('map').setAttribute('aria-pressed', mapOn);
 }
 
@@ -86,11 +93,11 @@ function pose(n, o) {
   const a = tok.body, b = tok.soul, X = a.x * 100 + 50, Y = a.y * 100 + 60 - a.lift, U = b.x * 100 + 50, V = b.y * 100 + 60 - b.lift; $('th').setAttribute('d', `M${X} ${Y}Q${(X + U) / 2} ${(Y + V) / 2 + 34} ${U} ${V}`);
 }
 const tween = (ms, fn) => (B.fast || calm.matches || document.hidden ? (fn(1), Promise.resolve()) : new Promise(done => { let t0; const f = t => { t0 ??= t; const u = Math.min(1, (t - t0) / ms); fn(u); u < 1 && !document.hidden ? requestAnimationFrame(f) : (u < 1 && fn(1), done()); }; requestAnimationFrame(f); setTimeout(() => { if (document.hidden) { fn(1); done(); } }, ms + 200); }));
-const ease = u => (u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2), STYLE = { body: { ms: 215, lift: 44 }, soul: { ms: 195, lift: 16 }, ghost: { ms: 250, lift: 12 } };
+const ease = u => (u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2), STYLE = { body: { ms: 215, lift: 44 }, soul: { ms: 195, lift: 16 }, ghost: { ms: 250, lift: 12 }, child: { ms: 230, lift: 26 } };
 async function hop(n, to, i = 0, slow = 1) {
   const t = tok[n], x0 = t.x, y0 = t.y, st = STYLE[n], side = Math.sign(to[0] - x0) || (i % 2 ? 1 : -1); moving.add(n); follow();
   await tween(st.ms * slow, u => { const h = Math.sin(Math.PI * u), e = ease(u), c = 1 - Math.min(1, u * 4), q = n === 'body' ? { sx: 1 + .16 * c - .07 * h, sy: 1 - .18 * c + .1 * h, rot: side * 8 * h } : n === 'soul' ? { sx: 1 - .06 * h, sy: 1 + .08 * h, rot: side * 11 * h } : { sx: 1 + .05 * h, sy: 1 + .06 * h, rot: side * 13 * h }; pose(n, { x: x0 + (to[0] - x0) * e, y: y0 + (to[1] - y0) * e, lift: st.lift * h, ...q }); });
-  moving.delete(n); if (!B.fast) { puff(to, n); Sound.play(n, i); } if (n === 'body') tween(130, u => { if (!moving.has(n)) pose(n, { sx: 1 + .13 * (1 - u), sy: 1 - .15 * (1 - u), rot: 0 }); });
+  moving.delete(n); if (!B.fast) { if (n !== 'child') { puff(to, n); Sound.play(n, i); } } if (n === 'body') tween(130, u => { if (!moving.has(n)) pose(n, { sx: 1 + .13 * (1 - u), sy: 1 - .15 * (1 - u), rot: 0 }); });
 }
 const fx = (html, ms) => { if (B.fast || calm.matches) return; const g = document.createElementNS(NS, 'g'); g.innerHTML = html; $('fx').append(g); setTimeout(() => g.remove(), ms); };
 const puff = (p, n) => { const [x, y] = mid(p), c = { body: '#e8d2ac', soul: '#9ff0e4', ghost: '#b9b0ff' }[n]; fx(n === 'body' ? [-1, 1].map(d => [0, 1].map(j => `<circle class="dust" style="--dx:${d * (26 + j * 16)}px;--dy:${-6 - j * 9}px" cx="${x + d * 14}" cy="${y + 38}" r="${9 - j * 3}" fill="${c}"/>`).join('')).join('') : `<ellipse class="ring" cx="${x}" cy="${y + 36}" rx="30" ry="11" fill="none" stroke="${c}" stroke-width="5"/>`, 500); };
@@ -113,8 +120,8 @@ async function play(f, i, after) {
   if (f.t === 'step') { W = { who: f.who, path: [f.p, ...f.left], from: f.i }; draw();
     // about to walk into the ghost: it's there before your foot comes down
     if (f.doom) { gloom(1); S('sting'); pose('ghost', { op: 0, x: f.p[0], y: f.p[1] }); zoom(420, f.p, 620); await tween(420, u => pose('ghost', { op: u, sx: 1.25 - .25 * u, sy: 1.25 - .25 * u })); await nap(420); await hop(f.who, f.p, f.i, 2.2); W = null; return after(g, { bare: true }); }
-    await hop(f.who, f.p, f.i); W = f.left.length ? { who: f.who, path: f.left, from: f.i + 1 } : null; after(g);
-    if (f.got === 'matches') { S('matches'); floatUp(f.p, '+3', '#ffc677'); } if (f.got === 'blob' && soulish) { S('slime'); floatUp(f.p, '+1', '#b8f58c'); } return; }
+    const kid = f.who === 'soul' && view === 'soul' && G.items.shadow, kid2 = g.items.shadow; await Promise.all([hop(f.who, f.p, f.i), kid && kid2 && !same(kid, kid2) ? hop('child', kid2, f.i) : 0]); W = f.left.length ? { who: f.who, path: f.left, from: f.i + 1 } : null; after(g);
+    return; }
   W = null;
   if (f.t === 'caught') { S('caught'); after(g, { bare: true }); const b = $('board'); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); zoom(180, g[f.who], 520); await nap(g.over || g.nerve <= 0 ? 2300 : 1500); b.classList.remove('hit'); if (g.nerve <= 0) return; gloom(0); after(g); return zoom(450); }
   if (f.t === 'den') { if (g.over) return; return after(g); }
@@ -123,6 +130,9 @@ async function play(f, i, after) {
   if (f.t === 'door') { S('door'); after(g); const t = g.T[f.to]; fx(`<rect class="dark" x="${t.c * 300}" y="${t.r * 300}" width="300" height="300"/><image class="swing" href="img/door.webp" x="${f.x - 42}" y="${f.y - 52}" width="84" height="105"/>`, 750); return nap(560); }
   if (f.t === 'throw') { S('throw'); const [a, b] = mid(g.body), [x, y] = mid(f.at), im = document.createElementNS(NS, 'image'); im.setAttribute('href', 'img/fire.webp'); im.setAttribute('width', 280); im.setAttribute('height', 300); $('fx').append(im); await tween(460, u => { im.setAttribute('x', a + (x - a) * u - 140); im.setAttribute('y', b + (y - b) * u - 200 - 150 * Math.sin(Math.PI * u)); }); im.remove(); after(g); return puff(f.at, 'body'); }
   if (f.t === 'rattle') { S('rattle'); after(g); boom(f.at, '#9ff0e4'); return nap(700); }
+  if (f.t === 'skim') { S('slime'); if (soulish) { const [a, b] = mid(f.at), [x, y] = mid(g.soul), im = document.createElementNS(NS, 'image'); im.setAttribute('href', 'img/blob.webp'); im.setAttribute('width', 280); im.setAttribute('height', 300); $('fx').append(im); await tween(420, u => { const e = ease(u); im.setAttribute('x', a + (x - a) * e - 140); im.setAttribute('y', b + (y - b) * e - 200 - 60 * Math.sin(Math.PI * u)); }); im.remove(); floatUp(g.soul, '+1', '#b8f58c'); } after(g); return nap(200); }
+  if (f.t === 'mark') { S('die'); after(g); if (!f.off) boom(f.at, HUE[f.who]); return nap(150); }
+  if (f.t === 'arrive') { const see = soulish && f.saw || f.doom; B.home(); S('wake'); await call('The ghost’s turn', 950, 'ghost'); if (f.doom) { gloom(1); S('sting'); pose('ghost', { op: 0, x: f.at[0], y: f.at[1] }); zoom(420, f.at, 620); await tween(600, u => pose('ghost', { op: u, sx: 1.3 - .3 * u, sy: 1.3 - .3 * u })); after(g, { bare: true }); return nap(500); } if (see) { boom(f.at, '#b9b0ff'); pose('ghost', { op: 0, x: f.at[0], y: f.at[1] }); await tween(500, u => pose('ghost', { op: u })); } after(g); return nap(see ? 700 : 250); }
   if (f.t === 'exorcise') { S('exorcise'); const t = g.T[f.room]; fx(`<rect class="blaze" x="${t.c * 300}" y="${t.r * 300}" width="300" height="300"/>`, 900); await nap(450); return after(g); }
   if (f.t === 'fling') { S('fling'); const n = f.who, t = tok[n], x0 = t.x, y0 = t.y; moving.add(n); follow(); await tween(560, u => { const e = ease(u), h = Math.sin(Math.PI * u); pose(n, { x: x0 + (f.to[0] - x0) * e, y: y0 + (f.to[1] - y0) * e, lift: 90 * h, rot: 360 * e, op: 1 - .5 * h }); }); moving.delete(n); pose(n, { rot: 0, op: 1 }); after(g); return puff(f.to, n); }
   if (f.t === 'roll') {
@@ -133,12 +143,13 @@ async function play(f, i, after) {
   }
   if (f.t === 'gstep') {
     if (f.doom) { S('heart', f.i); const p = g[f.prey], q = f.p; zoom(420, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], 560 + 130 * f.left); await hop('ghost', q, f.i, f.left ? 1.7 : 2.4); return after(g, { bare: true }); }
-    const seen = was.view === 'soul' && (R.sight(g, 'soul').has(k(G.ghost)) || sees(f.p)); if (seen) { pose('ghost', { op: 1, x: G.ghost[0], y: G.ghost[1] }); await hop('ghost', f.p, f.i); } return after(g);
+    const seen = was.view === 'soul' && G.hold.soul !== 'tune' && (R.sight(g, 'soul').has(k(G.ghost)) || sees(f.p)) || was.view === 'body' && (R.mirrored(G) || R.mirrored(g)); if (seen) { pose('ghost', { op: 1, x: G.ghost[0], y: G.ghost[1] }); await hop('ghost', f.p, f.i); } return after(g);
   }
   if (f.t === 'use' || f.t === 'progress') { S(f.t === 'use' ? (/^(light|burn|end)$/.test(f.k) ? 'burn' : 'use') : 'step'); after(g); return nap(f.t === 'use' ? 420 : 200); }
   if (f.t === 'last') { S('dread'); gloom(1); after(g); await call('One ritual left', 1800, 'ghost'); return gloom(0); }
   if (f.t === 'ritual') { S('ritual'); after(g); return nap(900); }
-  if (f.t === 'stove') { S('iron'); after(g); floatUp(g.body, '+1', '#ffc677'); return nap(250); }
+  if (f.t === 'stove') { S('iron'); setTimeout(() => S('matches'), 200); after(g); floatUp(g.body, 'Full', '#ffc677'); return nap(250); }
+  if (f.drag) { for (const [j, p] of f.drag.entries()) await hop('soul', p, j); }
   if (f.t === 'pick' || f.t === 'drop') { S(f.who === 'body' ? f.t : f.t === 'pick' ? 'lift' : 'lay'); after(g); return nap(200); }
   if (f.t === 'stir') { S('stir'); after(g); return call('Something stirs', 1300, 'ghost'); }
   if (f.t === 'turn') { after(g); if (B.fast) return; S('turn'); return call('Turn ' + g.turn, 1000); }
