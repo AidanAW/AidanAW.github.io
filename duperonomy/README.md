@@ -6,7 +6,8 @@ Same rules and points as Stanza and Deliver (3 for the truth, 2 per player foole
 
 - One ending of up to 160 characters, not two lines.
 - Some verses have a line setting the scene, only where the start makes no sense without it.
-- The house is "the serpent". At the end, whoever won the most favourite votes is canonised as a saint.
+- The house is "the serpent".
+- At the end: three high honours (False Prophet, Mouth of God, New Prophet) and up to four ignoble prizes, each with a picture (`js/art.js`). Tap one for second and third place.
 - No quota of terrible ones.
 - 19 rude verses, which the host can leave out in the lobby.
 
@@ -30,3 +31,7 @@ The build stops if any real verse doesn't match the King James text word for wor
 ## Data
 
 Everything lives under `duperonomy/` in Firebase: `rooms`, `played`, `answers` (round log, no names) and `notes`. The last three are publicly readable.
+
+## Time limits
+
+The host sets them in the lobby (default 2 minutes to write, 1½ to vote, or no limit), and they stay on that phone for next time. The countdown is pinned to the top right on every phone. The game moves on when everyone has locked in or time runs out.
