@@ -113,3 +113,4 @@ dialog{border:0;padding:0;background:#150e1f;color:var(--ink);border-radius:10px
 .flee{animation:flee 1.2s ease-in both}@keyframes flee{to{transform:rotate(var(--a)) translate(260px) scale(.2);opacity:0}}.inhab{animation:hum 1.6s ease-in-out infinite alternate}@keyframes hum{to{opacity:.55}}
 #ml,#bl{white-space:nowrap}
 @media (max-height:720px){.acts .card.hot{display:flex;align-items:center;justify-content:center;gap:10px}.acts .card.hot b{margin:0}}
+.warm{animation:hum 1.1s ease-in-out infinite alternate}.flick{animation:flick .9s ease-in-out infinite alternate}@keyframes flick{to{transform:scale(1.05,.95) skewX(-2deg)}}
