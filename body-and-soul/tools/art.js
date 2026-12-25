@@ -124,6 +124,7 @@ it('shadow',cool+`<path d="M60 22Q80 22 80 44Q80 56 72 62Q92 70 92 104Q84 98 78 
 it('telescope',`<g transform="rotate(-32 60 50)">${ln('M58 54L34 104M58 54L78 108','#5a3a24',9)}${box(16,36,54,26,'#b58a42',4)}${box(68,30,34,38,'#d2a85a',4)}</g><path d="M96 14l4 9 9 4-9 4-4 9-4-9-9-4 9-4z" fill="#f4e6a8" stroke="${INK}" stroke-width="3"/>`);
 it('book',`<g transform="rotate(8 60 60)">${box(28,18,62,84,'#3d3566',5,2)}${box(28,18,13,84,'#2a2348',4,1)}${box(82,24,9,74,'#eadfc4',3,1)}${box(50,34,28,16,'#c9a45a',3,1)}${ln('M54 66h20M54 76h14','#c9a45a',4)}</g>`);
 it('plate',el(60,64,44,36,'#e6dcc6',5)+el(60,64,27,21,'#cfc2a6',3)+ln('M12 30V96M108 30V96','#b9b9c4',7)+ln('M6 28v16M18 28v16M108 28q10 14 0 30','#b9b9c4',5));
+it('coffin',coffin(60,62,0));
 it('candle',candle(60,88,1.45));
 it('whisper',cool+`<path d="M24 70Q24 34 60 34Q96 34 96 62Q96 86 64 86Q42 86 42 68Q42 54 60 54Q72 54 72 64" fill="none" stroke="${SI}" stroke-width="16" stroke-linecap="round"/><path d="M24 70Q24 34 60 34Q96 34 96 62Q96 86 64 86Q42 86 42 68Q42 54 60 54Q72 54 72 64" fill="none" stroke="${SP}" stroke-width="8" stroke-linecap="round"/>`);
 // curses: the haze, eyes in it when it's live, and the ghost forming. Fire leaves a scorch mark.

@@ -11,6 +11,7 @@ A co-op haunted house game for two phones, or one person practising both parts. 
 - `js/board.js`: draws the board and acts out frames.
 - `js/app.js`: rooms, syncing and screens.
 - `js/sound.js`: every sound, made on the spot.
+- `js/scenes.js`: the close-ups in rituals (telescope, altar, bookshelf and so on). They don't change the rules.
 - `img/`: made by `node tools/art.js /tmp/art.json && python3 tools/shoot.py /tmp/art.json`. If you move furniture in `engine.js`, move it in `tools/art.js` too.
 
 Numbers to tune (sight, tether, actions, limits, fire, noise, ghost die, nerve) are at the top of `js/engine.js`. If you change the rules, raise `VERSION` at the bottom of that file, so games already under way are retired, and the `?v=` numbers in `index.html`.
