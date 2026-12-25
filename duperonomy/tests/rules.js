@@ -29,6 +29,4 @@ r = R.scoreRound(o, {}, { a: 'o0', b: 'o1' }, []); assert.deepEqual(r.deltas, { 
 r = R.scoreRound(o, {}, { a: 'o2', b: 'o1', c: 'o1' }, []); const g1 = { poemId: 'x', options: o.map(x => Object.assign({ lines: [x.oid] }, x)) };
 const b1 = R.bestLoved(g1, r.rows); assert.deepEqual([b1.n, b1.authors], [2, ['a']]);
 assert.equal(R.bestLoved(Object.assign({ best: { n: 2, authors: ['z'] } }, g1), r.rows).authors[0], 'z');
-assert.deepEqual(R.ranking(r.stats, 'fans'), [{ id: 'a', n: 2, place: 1 }, { id: 'b', n: 1, place: 2 }]);
-assert.deepEqual(R.ranking({ a: { fans: 3 }, b: { fans: 3 }, c: { fans: 1 }, d: { fans: 0 }, e: {} }, 'fans').map(x => x.id + x.place), ['a1', 'b1', 'c3']);
 console.log('rules ok,', P.length, 'verses');

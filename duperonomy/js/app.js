@@ -243,18 +243,15 @@ function nameField() {
 }
 const rosterBox = role => h('div', { class: 'roster', 'data-role': role });
 const hostBar = (label, fn) => h('div', { class: 'hostbar' }, h('button', { class: 'btn wide', 'data-role': 'hostbtn', onclick: fn, text: label }));
-function standings() {
-  const G = S.G, sc = G.scores || {}, d = (G.phase === 'reveal' && G.results && G.results.deltas) || {};
-  const ids = players().slice().sort((a, b) => (sc[b] || 0) - (sc[a] || 0));
-  return h('table', null, h('tbody', null, ids.map(id => h('tr', null, h('td', { text: nameOf(id) + (id === S.uid ? ' (you)' : '') }), h('td', { class: 'd', text: d[id] ? '+' + d[id] : '' }), h('td', { class: 'n', text: String(sc[id] || 0) })))));
-}
+const SUM = window.makeSummary({ h, R, nameOf, list, me: () => S.uid, bar: 'vine', words: { spotted: 'spotted the real verse', knew: 'knew it by heart', nothing: 'Nothing this round',
+  from: { truth: 'from real verses', fool: 'from fooling people', fav: 'from favourites' } } });
 const howTo = () => h('div', { class: 'sheet' }, h('h3', { text: 'How to play' }), h('ol', { class: 'steps' },
   h('li', null, 'You all see the start of a real verse from the King James Bible, sometimes with a word on what\'s going on.'),
   h('li', null, 'Forge the ending. Sound holy, sound odd, or both.'),
   h('li', null, 'Read everyone\'s endings, with the real one hidden among them. Mark the one you think is real, and the one you like best.'),
   h('li', null, 'Spot the real ending for ' + R.truthPoints + ' points. Earn ' + R.foolPoints + ' for each player you fool, and ' + R.favPoints + ' for each player who likes yours best.'),
   h('li', null, 'The host sets the time limits, and can add time during a round. The game moves on as soon as everyone is in.'),
-  h('li', null, 'At the end there are three high honours: False Prophet for fooling people, Mouth of God for spotting real verses, and New Prophet for favourite votes. There are ignoble prizes too.'),
+  h('li', null, 'At the end, three players are blessed: the False Prophet for fooling people, the Mouth of God for spotting real verses, and the New Prophet for favourite votes. Others are damned.'),
   h('li', null, 'If you know the verse and write the real ending, you get ' + R.truthPoints + ' points and only vote for a favourite.')));
 
 /* ---------- Views ---------- */
@@ -334,21 +331,24 @@ function vReveal() {
   const G = S.G, p = poem(), res = G.results, rowOf = {}; res.rows.forEach(r => { rowOf[r.oid] = r; });
   const truth = G.options.find(o => o.kind === 'truth');
   const by = o => o.kind === 'truth' ? p.ref : o.kind === 'house' ? 'the serpent' : list(o.authors);
-  const out = [h('div', { class: 'sheet' }, h('div', { class: 'bar' }, roundLine(), creature()), verse([p.p], 'lead drop'), verse(truth.lines, 'lead real'),
+  const out = [h('div', { class: 'sheet' }, h('div', { class: 'bar' }, roundLine(), creature()), h('h3', { text: 'The reckoning' }), SUM.round(G, players())),
+    h('div', { class: 'sheet' }, verse([p.p], 'lead drop'), verse(truth.lines, 'lead real'),
     h('p', { class: 'attrib', text: p.ref + ', King James Version' }), p.n ? h('p', { class: 'note', text: p.n }) : null)];
   const card = o => {
-    const r = rowOf[o.oid], bits = [];
-    if (r.writers.length) bits.push('Written from memory by ' + list(r.writers) + '.');
-    bits.push(r.voters.length ? (o.kind === 'truth' ? 'Spotted by ' : 'Fooled ') + list(r.voters) + '.' : o.kind === 'truth' ? 'Nobody else spotted it.'.replace(r.writers.length ? '' : ' else', '') : 'Fooled nobody.');
-    if (r.fans.length) bits.push('Favourite of ' + list(r.fans) + '.');
-    const pts = Object.keys(r.points).map(id => nameOf(id) + ' +' + r.points[id]).join(', ');
-    return h('div', { class: 'opt res' + (o.kind === 'truth' ? ' truth' : ''), 'data-oid': o.oid }, verse(o.lines),
-      h('p', { class: 'by' }, h('b', { text: o.kind === 'truth' ? 'The real verse, ' + p.ref : 'Forged by ' + by(o) })),
-      h('p', { class: 'who', text: bits.join(' ') }), pts ? h('p', { class: 'pts', text: pts }) : null);
+    const r = rowOf[o.oid], got = [];
+    const add = (ids, k, each, text) => { if (ids.length) got.push(SUM.src(k, o.kind === 'house' ? 0 : each, text + list(ids))); };
+    add(r.writers, 'truth', R.truthPoints, 'known by heart by ');
+    if (o.kind === 'truth') add(r.voters, 'truth', R.truthPoints, r.voters.length > 1 ? 'each to ' : 'to ');
+    else add(r.voters, 'fool', R.foolPoints * r.voters.length, 'fooled ');
+    if (r.fans.length) got.push(SUM.src('fav', o.authors.length ? R.favPoints * r.fans.length : 0, 'favourite of ' + list(r.fans)));
+    if (!got.length) got.push(h('span', { class: 'src nil', text: o.kind === 'truth' ? 'Nobody spotted it' : 'Fooled nobody' }));
+    if (o.kind === 'truth') return h('div', { class: 'srcs', 'data-oid': o.oid, style: 'margin-top:10px' }, got);
+    return h('div', { class: 'opt res', 'data-oid': o.oid }, verse(o.lines),
+      h('p', { class: 'by' }, h('b', { text: 'Forged by ' + by(o) })), h('div', { class: 'srcs' }, got));
   };
+  out[1].append(card(truth));
   const heat = o => rowOf[o.oid].voters.length + rowOf[o.oid].fans.length;
-  out.push(h('div', { class: 'sheet' }, h('h3', { text: 'Who wrote what' }), card(truth), G.options.filter(o => o !== truth).sort((a, b) => heat(b) - heat(a)).map(card)));
-  out.push(h('div', { class: 'sheet' }, h('h3', { text: 'Scores' }), standings()));
+  out.push(h('div', { class: 'sheet' }, h('h3', { text: 'Revelations' }), G.options.filter(o => o !== truth).sort((a, b) => heat(b) - heat(a)).map(card)));
   if (isHost()) {
     const last = G.round >= G.totalRounds;
     if (!last) out.push(h('div', { style: 'text-align:center' }, h('button', { class: 'link', onclick: endNow, text: 'End the game now' })));
@@ -357,36 +357,25 @@ function vReveal() {
   return out;
 }
 // The prizes. k is the statistic, art the picture (js/art.js).
-const HONOURS = [
-  { k: 'fooled', art: 'wolf', name: 'False Prophet', why: 'Fooled the most people', unit: n => 'fooled ' + plural(n, 'believer') },
-  { k: 'found', art: 'cloud', name: 'Mouth of God', why: 'Spotted the most real verses', unit: n => 'spotted ' + plural(n, 'real verse') },
-  { k: 'fans', art: 'prophet', name: 'New Prophet', why: 'Won the most favourite votes', unit: n => plural(n, 'favourite vote') }];
-const SHAMES = [
-  { k: 'duped', art: 'sheep', name: 'Lost Sheep', why: 'Fell for the most fakes', unit: n => 'fell for ' + plural(n, 'fake') },
-  { k: 'bitten', art: 'apple', name: 'Forbidden Fruit', why: 'Believed the serpent most', unit: n => 'believed the serpent ' + often(n) },
-  { k: 'ignored', art: 'frog', name: 'Crying in the Wilderness', why: 'Endings nobody believed or liked', unit: n => plural(n, 'ending') + ' ignored' },
-  { k: 'idle', art: 'snail', name: 'The Sluggard', why: 'Handed nothing in', unit: n => 'handed nothing in ' + often(n) }];
 const often = n => n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times';
-const PLACES = ['', '1st', '2nd', '3rd'];
-function prize(p, big) {
-  const all = H.ranking(S.G.stats, p.k), first = all.filter(x => x.place === 1), open = S.openPrize === p.k;
-  if (!first.length) return big ? h('div', { class: 'prize big none' }, art(p.art), h('div', { class: 'who' }, h('div', { class: 'pname', text: p.name }), h('div', { class: 'muted', text: 'Nobody earned it this time.' }))) : null;
-  return h('div', { class: 'prize' + (big ? ' big' : ''), 'data-prize': p.k },
-    h('button', { class: 'phead', 'aria-expanded': String(open), onclick: () => { S.openPrize = open ? '' : p.k; paint(); } }, art(p.art),
-      h('span', { class: 'who' }, h('span', { class: 'pname', text: p.name }), h('span', { class: 'winner', text: list(first.map(x => x.id)) }), h('span', { class: 'muted', text: p.unit(first[0].n) + (first.length > 1 ? ' each' : '') })),
-      svg('<path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>', '0 0 24 24')),
-    open ? h('div', { class: 'places' }, h('p', { class: 'muted', text: p.why }), h('ol', null, all.map(x => h('li', null, h('b', { text: PLACES[x.place] }), h('span', { text: nameOf(x.id) + (x.id === S.uid ? ' (you)' : '') }), h('span', { class: 'muted', text: p.unit(x.n) })))),
-      all.length === first.length ? h('p', { class: 'muted', text: 'Nobody else got any.' }) : null) : null);
-}
-function art(k) { const s = svg('<g ' + INK + '>' + (k === 'snail' ? SNAIL : window.ART[k]) + '</g>', k === 'snail' ? '232 684 142 142' : '0 0 120 120'); return h('span', { class: 'art ' + k }, s); }
+const HONOURS = [
+  { k: 'fooled', art: 'wolf', name: "False Prophet", why: "Fooled the most people", unit: n => 'fooled ' + plural(n, 'believer') },
+  { k: 'found', art: 'god', name: "Mouth of God", why: "Spotted the most real verses", unit: n => 'spotted ' + plural(n, 'real verse') },
+  { k: 'fans', art: 'prophet', name: "New Prophet", why: "Won the most favourite votes", unit: n => plural(n, 'favourite vote') }];
+const SHAMES = [
+  { k: 'duped', art: 'sheep', name: "Lost Sheep", why: "Fell for the most fakes", unit: n => 'fell for ' + plural(n, 'fake') },
+  { k: 'bitten', art: 'apple', name: "Forbidden Fruit", why: "Believed the serpent most", unit: n => 'believed the serpent ' + often(n) },
+  { k: 'ignored', art: 'frog', name: "Crying in the Wilderness", why: "Endings nobody believed or liked", unit: n => plural(n, 'ending') + ' ignored' },
+  { k: 'idle', art: 'snail', name: "The Sluggard", why: "Handed nothing in", unit: n => 'handed nothing in ' + often(n) }];
+const openPrize = k => { S.openPrize = k; paint(); };
 function vFinal() {
   const G = S.G, sc = G.scores || {}, ids = players(), top = Math.max(0, ...ids.map(id => sc[id] || 0)), winners = ids.filter(id => (sc[id] || 0) === top);
-  const shames = SHAMES.map(p => prize(p)).filter(Boolean);
+  const shames = SHAMES.map(p => SUM.prize(G, p, false, S.openPrize, openPrize)).filter(Boolean);
   return [h('div', { class: 'scene' }, h('div', { class: 'sheet title' }, h('h1', { class: 'winner', text: list(winners) + (winners.length > 1 ? ' tie' : ' wins') }), h('p', { text: 'With ' + plural(top, 'point') + (winners.length > 1 ? ' each.' : '.') }))),
-    h('div', { class: 'sheet' }, h('h3', { text: 'High honours' }), h('p', { class: 'muted small', text: 'Tap one to see who came second and third.' }), HONOURS.map(p => prize(p, true))),
-    shames.length ? h('div', { class: 'sheet' }, h('h3', { text: 'Ignoble prizes' }), shames) : null,
-    G.best ? h('div', { class: 'sheet' }, h('h3', { text: 'Best-loved ending' }), verse([PBY[G.best.id].p], 'before'), verse(G.best.lines, 'mine'), h('p', { class: 'muted', style: 'margin:8px 0 0', text: 'By ' + list(G.best.authors) + ', with ' + plural(G.best.n, 'favourite vote') })) : null,
-    h('div', { class: 'sheet' }, h('h3', { text: 'Final scores' }), standings()),
+    h('div', { class: 'sheet' }, h('h3', { text: 'The Last Judgement' }), SUM.final(G, ids)),
+    h('div', { class: 'sheet' }, h('h3', { text: 'The Blessed' }), h('p', { class: 'muted small', text: 'Tap one to see who came second and third.' }), HONOURS.map(p => SUM.prize(G, p, true, S.openPrize, openPrize))),
+    shames.length ? h('div', { class: 'sheet' }, h('h3', { text: 'The Damned' }), shames) : null,
+    G.best ? h('div', { class: 'sheet' }, h('h3', { text: 'The Good Word' }), verse([PBY[G.best.id].p], 'before'), verse(G.best.lines, 'mine'), h('p', { class: 'muted', style: 'margin:8px 0 0', text: 'The best-loved ending, by ' + list(G.best.authors) + ', with ' + plural(G.best.n, 'favourite vote') })) : null,
     isHost() ? hostBar('Play again', playAgain) : h('div', { class: 'sheet' }, h('p', { style: 'margin:0', text: 'Waiting for ' + nameOf(G.hostId) + ' to start another game.' }))];
 }
 const vMessage = (title, body) => [h('div', { class: 'sheet' }, h('h2', { text: title }), h('p', { class: 'muted', text: body }))];

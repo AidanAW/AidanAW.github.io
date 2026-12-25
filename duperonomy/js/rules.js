@@ -109,19 +109,13 @@
     return top;
   }
 
-  // Who has most of one statistic: first, second and third place, with ties sharing a place. Zeros don't count.
-  function ranking(stats, k) {
-    const all = Object.keys(stats || {}).map(id => ({ id, n: stats[id][k] || 0 })).filter(x => x.n > 0).sort((a, b) => b.n - a.n);
-    return all.map(x => Object.assign(x, { place: 1 + all.filter(y => y.n > x.n).length })).filter(x => x.place <= 3);
-  }
-
   // One round's verses, for a bank of human-written fakes. No names.
   function roundRecord(gid, round, poem, G, nPlayers) {
     return { gid, round, poemId: poem.id, at: Date.now(), players: nPlayers, knewIt: (G.truthers || []).length,
       verses: G.options.map(o => { const r = G.results.rows.find(x => x.oid === o.oid); return { kind: o.kind, lines: o.lines.join(' / '), guessed: r.voters.length, favourite: r.fans.length }; }) };
   }
 
-  const api = { RULES, norm, tidy, tidyLine, shuffle, isTruth, houseCount, buildOptions, scoreRound, bestLoved, addUp, addStats, pickVerses, oddWords, ranking, roundRecord };
+  const api = { RULES, norm, tidy, tidyLine, shuffle, isTruth, houseCount, buildOptions, scoreRound, bestLoved, addUp, addStats, pickVerses, oddWords, roundRecord };
   root.Worse = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

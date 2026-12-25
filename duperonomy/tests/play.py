@@ -54,6 +54,8 @@ with sync_playwright() as pw:
     for p in (A, B): p.click('text=Lock in my votes')
     W(900); ok('waits for the last vote', G()['phase'] == 'vote'); C.click('text=Lock in my votes'); W(1100); g = G(); ok('reveals by itself', g['phase'] == 'reveal')
     ok('scores: Alex 2, Bea 3, Cal 2+4+3', g['scores'] == {'uAlex': 2, 'uBea': 3, 'uCal': 9})
+    tot = lambda p: p.evaluate("[...document.querySelectorAll('.trow')].map(r=>[r.dataset.id,+r.querySelector('.thead b').textContent,[...r.querySelectorAll('.src b')].reduce((a,b)=>a+(+b.textContent||0),0)])")
+    ok('every new point is explained', all(got == G()['results']['deltas'].get(i, 0) and t == G()['scores'].get(i, 0) for i, t, got in tot(A)) and len(tot(A)) == 3)
     ok('no prizes until the end', B.locator('.prize').count() == 0); ok('poet revealed', poem['ref'] in B.inner_text('.attrib')); shot(A, 'reveal')
     ok('no timer on the reveal', not A.is_visible('#timer')); setg({'times': {'write': 4, 'vote': 2}}); W(300)
     A.click('text=Next verse'); W(600); rec = list(DB()['answers'].values())
@@ -67,6 +69,7 @@ with sync_playwright() as pw:
     A.wait_for_timeout(4500); ok('time runs out on the vote', G()['phase'] == 'reveal')
     C.click('text=Take over hosting'); C.click('.modal button:has-text("Take over")'); W(500); ok('take over hosting', G()['hostId'] == 'uCal')
     C.click('text=End the game now'); W(500); shot(B, 'final'); ok('final names the winner', 'Cal wins' in B.inner_text('#app')); ok('best-loved ending shown', 'crumpitts' in B.inner_text('#app'))
+    ok('final scores shown, all points explained', len(tot(B)) == 3 and all(t == got for i, t, got in tot(B)))
     pz = lambda k: B.inner_text(f'[data-prize={k}]') if B.locator(f'[data-prize={k}]').count() else ''
     ok('honours', all('Cal' in pz(k) for k in ('fooled', 'found', 'fans'))); ok('ignoble prizes', 'Alex' in pz('duped') and 'Alex' in pz('idle'))
     B.click('[data-prize=fans] button'); W(200); ok('tap shows the runners-up', '2nd' in pz('fans') or 'Nobody else' in pz('fans')); shot(B, 'final2'); B.click('[data-prize=fans] button'); W(100)
