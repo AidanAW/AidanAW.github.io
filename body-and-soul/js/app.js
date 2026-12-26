@@ -100,7 +100,7 @@ const mine = () => S.G && !S.busy && !S.wait && !S.G.over;
 function setPlan(p) { S.plan = p; S.mode = null; paint(); }
 function tap(p, door) {
   if (!mine()) return; const G = S.G, me = S.view;
-  if (S.mode === 'throw') { if (p && R.throwable(G).includes(k(p))) setPlan({ who: 'body', cmd: { c: 'do', who: 'body', a: 'throw', at: p }, fire: true, spot: p, title: 'Light a fire here?', note: `2 matches, 1 action. The ghost can’t cross it on its next turn, and nor can you. The soul can.${seesIt(G) && R.target(G).why === 'lure' ? ' The noise is already holding it, though.' : ''}`, go: 'Light it' }); return; }
+  if (S.mode === 'throw') { if (p && R.throwable(G).includes(k(p))) setPlan({ who: 'body', cmd: { c: 'do', who: 'body', a: 'throw', at: p }, fire: true, spot: p, title: 'Light a fire here?', note: `2 matches, 1 action. The ghost can’t cross it on its next turn, and nor can you. The soul can.${seesIt(G) && R.target(G).why === 'lure' ? ' It’s already going for the noise, though.' : ''}`, go: 'Light it' }); return; }
   if (S.mode === 'enter') { if (p && R.hosts(G).includes(k(p))) setPlan(enterPlan(p)); return; }
   if (door && !same(G[me], door.at)) return walkTo(door.at, 'Walk to this door?', 'Then you can open it, for 1 more action.');
   if (door) return setPlan(null); if (!p) return;
@@ -111,11 +111,22 @@ function tap(p, door) {
 function walkTo(p, title, more) {
   const G = S.G, P = R.plan(G, S.view, p); if (P.none) return setPlan(null);
   if (P.no) return setPlan({ info: true, who: S.view, spot: p, at: p, title: 'You can’t go there', note: P.no });
-  setPlan(Object.assign(P, { at: p, cmd: { c: 'move', who: S.view, to: P.to }, title: title || P.title, note: [title ? `${P.title}.` : '', P.note, P.bad ? '' : more].filter(Boolean).join(' '), go: title ? 'Walk there' : 'Go', noise: S.view === 'soul' && !G.inside && R.hosts(G).includes(k(p)) ? p : null }));
+  setPlan(Object.assign(P, { at: p, cmd: { c: 'move', who: S.view, to: P.to }, title: title || P.title, note: [title ? `${P.title}.` : '', P.note, P.bad ? '' : more, P.bad || !G.lure || !(S.local || S.view === 'soul') ? '' : (l => l && (S.view === 'body' ? 'The soul says: ' + l[0].toLowerCase() + l.slice(1) : l))(heedLine(heed(P), true))].filter(Boolean).join(' '), go: title ? 'Walk there' : 'Go', noise: S.view === 'soul' && !G.inside && R.hosts(G).includes(k(p)) ? p : null }));
 }
 const nameAt = p => { const w = thing(p); return w ? w.n : 'furniture'; };
-function enterPlan(p) { return { who: 'soul', cmd: { c: 'do', who: 'soul', a: 'enter', at: p }, spot: p, title: `Step into the ${nameAt(p)}?`, note: `${R.ENTER} ectoplasm, 1 action. The ghost can’t touch you in there, but you can’t skim it either. You can rattle it from inside, for ${R.RATTLE} more.`, go: 'Step in' }; }
-function rattlePlan() { const G = S.G, p = G.inside, t = seesIt(G) && R.target(Object.assign({}, G, { lure: { at: R.floorBy(G, p), turns: 2 } })); return { who: 'soul', cmd: { c: 'do', who: 'soul', a: 'rattle' }, spot: p, title: `Rattle the ${nameAt(p)}?`, note: (t ? (t.why === 'lure' ? 'The ghost would go for it. ' : 'The ghost would ignore it: something else is nearer. ') : '') + `${R.RATTLE} ectoplasm, 1 action. The noise holds the ghost for ${R.LURE} of its turns.`, go: 'Rattle' }; }
+function enterPlan(p) { return { who: 'soul', cmd: { c: 'do', who: 'soul', a: 'enter', at: p }, spot: p, title: `Step into the ${nameAt(p)}?`, note: `${R.ENTER} ectoplasm, 1 action. The ghost can’t touch you in there, but you can’t skim. You can rattle it from inside, for ${R.RATTLE} more.${(l => l && ' If you did: ' + l[0].toLowerCase() + l.slice(1))(heedLine(heed({ lureAt: R.floorBy(S.G, p), into: p }), true))}`, lureAt: R.floorBy(S.G, p), into: p, go: 'Step in' }; }
+function rattlePlan() { const G = S.G, p = G.inside, at = R.floorBy(G, p); return { who: 'soul', cmd: { c: 'do', who: 'soul', a: 'rattle' }, spot: p, lureAt: at, title: `Rattle the ${nameAt(p)}?`, note: [heedLine(heed({ lureAt: at }), true) || 'You can’t see the ghost, so you can’t tell if it’ll come.', `${R.RATTLE} ectoplasm, 1 action. The noise lasts until the ghost reaches it, or ${R.LURE} of its turns.`].join(' '), go: 'Rattle' }; }
+// Noise or body? What the ghost would do, now or if a plan went ahead. Only when the soul can see it, or can see it forming.
+const knows = G => !!G.summon && (G.summon.why === 'bones' || R.seesLive(G, R.find(G, G.summon.room)));
+function heed(P) {
+  const G = S.G; if (G.over || !(P && P.lureAt || G.lure) || !(seesIt(G) || knows(G)) || G.hold.soul === 'tune') return null; const g = Object.assign({}, G, knows(G) ? {} : { summon: null });
+  if (P && P.path && P.path.length && !P.bad) { g[P.who] = P.path[P.path.length - 1]; if (P.who === 'soul') g.inside = null; } if (P && P.fire) g.fire = { at: P.spot, turns: 1 }; if (P && P.into) g.soul = g.inside = P.into; return R.choice(g, P && P.lureAt);
+}
+function heedLine(c, would) {
+  if (!c) return ''; const hot = R.burning(S.G), prey = hot ? 'bones' : 'body', n = v => (v > 98 ? 'out of reach' : v);
+  if (c.why === 'fire') return 'The fire shuts the ghost out.'; if (!c.d) return `The ghost is right on the noise, so it ${would ? 'would stay' : 'will stay'} there for its next turn.`;
+  return (c.d === c.pd ? `Noise and ${prey} are both ${plural(c.d, 'step')} from the ghost, so ` : `Noise ${n(c.d)} from the ghost, ${prey} ${n(c.pd)}: `) + `${would ? 'it would go' : 'it’s going'} for the ${c.why === 'lure' ? 'noise' : prey}.` + (c.reach ? ` A roll of ${c.reach} or more gets the soul.` : '');
+}
 // What everything is, and what it's for. ritual: extra words while that ritual is on the go.
 const THINGS = { cot: { n: 'cot' }, box: { n: 'music box', ritual: { song: 'Once the lost tune is in the nursery, the body lights a candle here.' } }, horse: { n: 'rocking horse' }, shelf: { n: 'bookshelf', ritual: { book: 'The right book is here. The soul has to read its name on the chapel altar first.' } }, desk: { n: 'writing desk' }, pans: { n: 'hanging pans' }, table: { n: 'table' }, bell: { n: 'bell' }, altar: { n: 'altar', ritual: { book: 'There’s a name on it that only the soul can read, from right beside it.' } }, pew: { n: 'pew' }, orb: { n: 'crystal ball', ritual: { seance: 'Once the piano candle is lit, the soul steps in here and rattles it.' } }, piano: { n: 'piano', ritual: { seance: 'The body lights a candle here to start the séance.' } }, vase: { n: 'vase' }, telescope: { n: 'telescope', ritual: { stars: 'The body looks through it, from right beside it.' } }, charts: { n: 'star charts' },
   stove: { n: 'stove', does: `Gives 1 match for 1 action, up to ${R.HOLD}. Only the body can use it, from right beside it.`, ritual: { letters: 'The body burns the letters here.' } }, coffin: { n: 'coffin', ritual: { trap: 'The soul can step in here and rattle it, to lure the ghost.' } } };
@@ -157,12 +168,12 @@ const seesIt = R.spotted;
 function ghostLine(G) {
   if (G.hold.soul === 'tune') return 'The tune fills your head. You can’t see the ghost.';
   const soon = G.summon && (G.summon.why === 'bones' ? 'It will start its next turn on the bones.' : R.seesLive(G, R.find(G, G.summon.room)) ? `It will start its next turn in the ${G.summon.room.toLowerCase()}.` : '');
-  if (soon && /next turn/.test(G.say.soul || '')) return ''; if (!seesIt(G)) return soon || ''; if (soon) return `The ghost is still where you see it. ${soon}`;
+  if (soon && /next turn/.test(G.say.soul || '')) return ''; if (!seesIt(G)) return (soon || '') + (soon && G.lure ? ' ' + heedLine(heed()) : ''); if (soon) return `The ghost is still where you see it. ${soon}` + (G.lure ? ' ' + heedLine(heed()) : '');
   const t = R.target(G), at = p => t.w.dist[k(p)], s = at(G.soul), b = at(G.body);
-  if (t.why === 'lure') return t.d ? `The ghost is heading for the noise, ${plural(t.d, 'step')} away.` : 'The noise is holding the ghost.';
+  if (G.lure) return heedLine(heed());
   if (t.why === 'fire') return 'The fire has the ghost shut out.';
   if (t.why === 'bones') return `The ghost is ${plural(t.d, 'step')} from the burning bones.`;
-  return (s === undefined ? `The ghost can’t reach you in ${G.inside ? 'here' : 'the wall'}. It’s ${plural(b, 'step')} from the body.` : s === b ? `The ghost is ${plural(s, 'step')} from you both.` : `The ghost is ${plural(s, 'step')} from you and ${b} from the body.`) + (G.fire ? ' That’s going round the fire.' : '') + (G.lure ? ' The noise is too far away to draw it.' : '');
+  return (s === undefined ? `The ghost can’t reach you in ${G.inside ? 'here' : 'the wall'}. It’s ${plural(b, 'step')} from the body.` : s === b ? `The ghost is ${plural(s, 'step')} from you both.` : `The ghost is ${plural(s, 'step')} from you and ${b} from the body.`) + (G.fire ? ' That’s going round the fire.' : '');
 }
 function frame() {      // the parts that stay put while the game goes on
   if (S.where === 'game' + S.local) return; S.where = 'game' + S.local;
@@ -178,6 +189,7 @@ function hud() {      // numbers, rituals and words
   tally('nerve', G.nerve, G.max, 'nerve left'); tally('matches', G.matches, R.HOLD, `of ${R.HOLD} matches`); tally('blobs', G.blobs, R.TANK, `of ${R.TANK} ectoplasm`); $('ml').textContent = `Matches ${G.matches}/${R.HOLD}`; $('bl').textContent = `Ectoplasm ${G.blobs}/${R.TANK}`;
   let n = G.say[me] || ''; if (me === 'soul' && !G.over) n = [n, ghostLine(G)].filter(Boolean).join(' ');
   if (P) { n = P.title.startsWith('End') ? `${nameOf(P.who)} wants to end the turn.` : `${nameOf(P.who)} is planning: ${P.title[0].toLowerCase() + P.title.slice(1).replace(/\?$/, '')}.`; if (me === 'soul' && P.fire && seesIt(G)) { const t = R.target(Object.assign({}, G, { fire: { at: P.spot, turns: 2 } })); n += t.why === 'fire' ? ' That would shut the ghost out completely.' : t.why === 'body' ? ` The ghost would be ${plural(t.d, 'step')} from the body.` : ''; }
+    if (me === 'soul' && P.who === 'body' && P.path && G.lure) n += ' ' + heedLine(heed(P), true);
     if (me === 'body' && P.who === 'soul' && P.path) { const u = P.path.map(p => R.roomOf(G, p)).find(u => u && u !== R.roomOf(G, G.soul) && R.hazy(G, u.c + ',' + u.r)); if (u) n = `Stop them! The ${u.n.toLowerCase()} is haunted, and they can’t see that. ` + n; } }
   if (!S.local && !S.online) n = 'Reconnecting…'; $('note').textContent = n || (me === 'body' ? 'You can’t see the ghost. Ask the soul.' : 'You can’t see the ghost.');
   const list = G.last ? [G.last] : G.rituals; $('rites').replaceChildren(...list.map(r => { const c = R.card(G, r, me); return h('button', { type: 'button', class: [c.done ? 'done' : '', S.bump.includes(r.id) ? 'bump' : ''].join(' '), onclick: () => sheet('rites') }, h('img', { src: `img/i-${c.icons[0]}.webp`, alt: '' }), h('span', null, c.name, c.done ? null : [' ', h('small', null, c.count)])); })); S.bump = [];
@@ -197,7 +209,7 @@ function panel() {
 function game() {
   const G = S.G; frame(); if (!S.local) S.view = roleOf(G, S.seat); const me = S.view; document.body.className = me + (S.plan || S.mode || G.over ? ' asking' : '');
   $('who').replaceChildren(...(S.local ? ['body', 'soul'].map(w => h('button', { type: 'button', 'data-w': w, 'aria-pressed': String(w === me), onclick: () => { if (w === S.view) return; S.view = w; S.plan = S.mode = null; B.home(); paint(); } }, 'The ' + w)) : [h('div', { class: 'names' }, 'You’re the ' + me, h('small', null, `${nameOf(other(me))} is the ${other(me)}` + ((S.players[1 - S.seat] || {}).online ? '' : ', but their phone is asleep')))]), h('button', { type: 'button', class: 'dots', 'aria-label': 'Menu', svg: ICON.dots, onclick: () => sheet('menu') }));
-  if (!S.busy) B.show(me, G, { plan: S.plan && !S.plan.end ? (S.plan.ghostly ? { who: 'soul', path: S.plan.ghostly } : S.plan) : theirPlan(), mode: S.mode }); else B.show(me, G, { busy: true });
+  if (!S.busy) B.show(me, G, { plan: S.plan && !S.plan.end ? (S.plan.ghostly ? { who: 'soul', path: S.plan.ghostly } : S.plan) : theirPlan(), mode: S.mode, heed: heed(S.plan || theirPlan()) }); else B.show(me, G, { busy: true });
   hud(); $('panel').replaceChildren(...panel()); $('end').disabled = !mine();
   B.house(G).then(() => { $('board').dataset.ready = '1'; }).catch(e => { console.error(e); toast('Some pictures didn’t load. Reload to try again.'); });
 }
@@ -253,7 +265,7 @@ function sheet(which) {
       p(b('Seeing. '), `You see ${R.SIGHT} steps ahead, as you’d walk it. Your view is in full colour, your other half’s is paler, and grey is only remembered.`), p(b('The ghost '), 'wakes at the end of turn 2. After each of your turns it rolls a die and walks that far towards the body, or the soul if only the soul is within reach. If it catches either of you, you lose 1 nerve and it goes home to the crypt.'),
       p(b('Matches. '), `You can hold ${R.HOLD}, and the kitchen stove gives 1 per action. A fire costs 2 and blocks the way for the ghost’s next turn. You can only have one, and a scorched square won’t light again for ${R.SCORCH} turns. To exorcise a room, stand at its door with 3 matches while the ghost is inside. That sends it back to the crypt. It also clears a haunted room.`),
       p(b('Ectoplasm. '), `You can hold ${R.TANK}. The soul skims 1 off the ghost, once a turn, from within ${R.SKIM} squares of it. For ${R.PULL}, pull the body to you. For ${R.BACK}, fly back to it.`),
-      p(b('Stepping into things. '), `For ${R.ENTER} ectoplasm the soul can step into furniture, or a picture or vase in a corridor, from beside it. The ghost can’t touch you in there. For ${R.RATTLE} more you can rattle it, and the noise holds the ghost for ${R.LURE} of its turns if it’s nearer than whoever it’s hunting. You can’t skim from inside.`),
+      p(b('Stepping into things. '), `For ${R.ENTER} ectoplasm the soul can step into furniture, or a picture or vase in a corridor, from beside it. The ghost can’t touch you in there. For ${R.RATTLE} more you can rattle it, and the ghost goes for the noise if it’s nearer than the body. If they’re level, it goes for the body. The noise ends when the ghost reaches it, or after ${R.LURE} of its turns. You can’t skim from inside.`),
       p(b('Carrying. '), 'Picking up and putting down cost 1 action each. Everything you carry gets in your way somehow, and you’re told how before you pick it up.'),
 p(b('Haunted rooms '), 'are full of haze that only the body can see, so warn the soul. When either of you walks into one, it wakes. Half the time the ghost starts its next turn in there, and only the soul can see it forming. Finishing a ritual haunts 2 more rooms.')), close('Got it')]
     : [h('h2', null, S.local ? 'Practice' : 'House ' + S.room), btn('How to play', () => sheet('rules')), btn('Playtest notes', () => sheet('note')), btn('Sound: ' + (Sound.on ? 'on' : 'off'), () => { Sound.on = !Sound.on; store.set('sound', Sound.on); Sound.play('die'); sheet('menu'); }), btn('Give up and start a new house', () => restart(false)), S.local ? null : btn('New house, swapping roles', () => restart(true)), btn(S.local ? 'Go to the start page' : 'Leave this game', leave), close('Back to the house')]));
