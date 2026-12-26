@@ -24,4 +24,5 @@ Rooms are under `bodysoul/rooms/` in Firebase. Playtest notes go to `bodysoul/no
 
 - `node tests/bot.js`: a simple bot finishes every ritual in many houses. Takes a few minutes. It's good at rituals and bad at ghosts.
 - `python3 tests/play.py`: one phone, then two, with a fake Firebase. Needs playwright and Chrome.
+- `node tests/forming.js`: exorcising a room the ghost is forming in.
 - `node tests/permissions.js`: the Firebase permissions.
