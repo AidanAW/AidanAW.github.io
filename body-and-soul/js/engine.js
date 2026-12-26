@@ -3,7 +3,7 @@
 // A game is one plain object, G. run(G, cmd) returns { G, frames } or { no: 'why not' }.
 // Every random choice comes from G.rs, so the other phone can replay a command and see the same thing happen.
 (function (root) {
-const SIGHT = 6, INWALL = 3, TETHER = 6, ACTIONS = 10, THROW = 4, LURE = 2, FIRE = 1, HOLD = 5, TANK = 6, ENTER = 1, RATTLE = 2, PULL = 4, BACK = 3, SKIM = 2, SCORCH = 5, BURN = 5, BONES = 4;      // LURE, FIRE, BURN: how many ghost turns a noise, a fire and the bones last. HOLD, TANK: the most matches and ectoplasm you can have. BONES: the tether while you carry them
+const SIGHT = 6, INWALL = 3, TETHER = 6, ACTIONS = 10, THROW = 4, LURE = 2, FIRE = 1, HOLD = 5, TANK = 6, RATTLE = 3, PULL = 4, BACK = 3, SKIM = 2, SCORCH = 5, BURN = 5, BONES = 4;      // LURE, FIRE, BURN: how many ghost turns a noise, a fire and the bones last. HOLD, TANK: the most matches and ectoplasm you can have. BONES: the tether while you carry them
 const LEVELS = {
   gentle: { name: 'Gentle', die: [2, 2, 3, 3, 4, 5], nerve: 4 },
   normal: { name: 'Normal', die: [2, 3, 4, 5, 6, 6], nerve: 3 },
@@ -200,7 +200,7 @@ const child = G => G.rituals.find(r => r.id === 'shadow' && !r.done);
 
 /* ---------- Starting ---------- */
 function start(o = {}) {
-  const G = { v: 6, gid: o.gid || '', level: LEVELS[o.level] ? o.level : 'normal', rs: 0, h: '', turn: 1, actions: ACTIONS, matches: HOLD, blobs: 3, hold: { body: null, soul: null }, items: {}, glow: [], cursed: [], live: [], woken: [], summon: null, lure: null, fire: null, scorch: {}, marks: { body: null, soul: null }, skimmed: false, inside: null, hazed: [], seen: null, met: [], hit: null, over: null, last: null, caught: 0, say: {} };
+  const G = { v: 7, gid: o.gid || '', level: LEVELS[o.level] ? o.level : 'normal', rs: 0, h: '', turn: 1, actions: ACTIONS, matches: HOLD, blobs: 3, hold: { body: null, soul: null }, items: {}, glow: [], cursed: [], live: [], woken: [], summon: null, lure: null, fire: null, scorch: {}, marks: { body: null, soul: null }, skimmed: false, inside: null, hazed: [], seen: null, met: [], hit: null, over: null, last: null, caught: 0, say: {} };
   G.rs = (o.seed ?? Math.floor(Math.random() * 2 ** 31)) | 0; G.h = String(G.rs);
   G.nerve = G.max = LEVELS[G.level].nerve; house(G); const h = G.T[G.hall]; G.body = sq(h, 4); G.soul = sq(h, 4); G.ghost = pick(G, free(G, 'Crypt'));
   const ids = o.rituals || shuffle(G, Object.keys(RITUALS)).slice(0, 3); G.rituals = ids.map(id => ({ id, s: 0, d: null, done: false })); G.lastId = o.last || pick(G, Object.keys(LAST));
@@ -215,7 +215,6 @@ function plan(G, who, to) {
   const near6 = p => tether(p, G[pal]) <= max, clear = p => !(see && same(p, G.ghost)) && !(who === B && fireAt(G, p));
   const has = r => k(end) in r.dist;
   if (same(end, me)) return { none: true };
-  if (who === O && isFurn(G, end)) return { no: 'You can drift through furniture, but not stop on it.' };
   const tryAll = go => { let r = go(p => near6(p) && clear(p)); if (has(r)) return { r }; r = go(clear); if (has(r)) return { r, taut: true }; r = go(() => true); return has(r) ? { r, risky: true } : null; };
   const foot = ok => walk(G, me, 999, ok), air = ok => drift(G, me, ok);
   let x = who === B ? tryAll(foot) : lead && !inWall(G) ? tryAll(foot) : null; if (who === O && (!x || x.taut || x.risky)) x = tryAll(air);      // with the child behind you, go by the floor if you can
@@ -228,7 +227,6 @@ function plan(G, who, to) {
   const u = path.map(p => roomOf(G, p)).find(u => u && u !== roomOf(G, me) && G.cursed.includes(u.c + ',' + u.r) && !G.woken.includes(u.c + ',' + u.r));
   if (u && who === B && G.hazed.includes(u.c + ',' + u.r)) bits.push(`The ${low(u.n)} is haunted: the ghost may start its next turn there.`);
   if (lead && path.some((p, i) => !joined(G, i ? path[i - 1] : me, p) || isFurn(G, p))) bits.push('The child can’t follow you that way.');
-  if (who === O && G.inside) bits.push('You step out first.');
   if (who === O && !isOpen(G, end)) bits.push(`Inside a wall you only see ${INWALL} squares.`);
   return { who, path, cost, bad, title: `${plural(n, 'step')} = ${plural(cost, 'action')}`, note: bits.join(' '), to: end };
 }
@@ -248,8 +246,8 @@ function options(G, who) {
     if (beside(G, B, 'Kitchen', 'stove')) add('stove', 'Take a match', { hot: 1, why: G.matches >= HOLD ? `You have all ${HOLD}` : '' });
     add('throw', 'Light a fire', { matches: 2, why: full || (G.fire ? 'One fire at a time' : '') }); const t = roomAtDoor(G, me); add('exorcise', 'Exorcise', { matches: 3, why: full || (!t ? 'Stand at a room’s door' : t.n === 'Crypt' ? 'The crypt is its home' : ''), room: t && t.n });
   } else {
-    add('skim', 'Skim the ghost', { why: G.skimmed ? 'Once a turn' : G.blobs >= TANK ? `You have all ${TANK}` : G.inside ? 'Not from inside things' : spotted(G) && tether(G.soul, G.ghost) <= SKIM ? '' : `Get within ${SKIM} squares` });
-    if (G.inside) add('rattle', 'Rattle it', { blobs: RATTLE }); else add('enter', 'Step into a thing', { blobs: ENTER, why: hosts(G).length ? '' : 'Get beside something' });
+    add('skim', 'Skim the ghost', { why: G.skimmed ? 'Once a turn' : G.blobs >= TANK ? `You have all ${TANK}` : spotted(G) && tether(G.soul, G.ghost) <= SKIM ? '' : `Get within ${SKIM} squares` });
+    add('rattle', G.inside ? 'Rattle this' : 'Rattle', { blobs: RATTLE, why: G.inside ? '' : 'Go inside something' });
     if (!same(G.body, G.soul)) { add('pull', 'Pull body', { blobs: PULL }); add('back', 'Return', { blobs: BACK }); }
   }
   return o;
@@ -257,8 +255,8 @@ function options(G, who) {
 const landing = (G, p) => { const w = drift(G, p).dist; return Object.keys(w).filter(s => w[s] > 0).sort((a, b) => w[a] - w[b]).map(unk).find(q => isOpen(G, q) && !isFurn(G, q) && !same(q, G.ghost)); };
 // where something put down ends up: never in a wall or on furniture, where nobody could pick it up again
 const settle = (G, p) => (isOpen(G, p) && !isFurn(G, p) ? [...p] : landing(G, p));
-// Things the soul can step into: furniture or ornaments one square away, walls or no walls. From inside it can rattle them, and the ghost goes to the floor beside.
-const hosts = G => { const o = []; for (const i of G.known) { const t = G.T[i]; for (const n of (t.n ? fill(t) : DECO[t.ex])) { const q = sq(t, n); if (Math.max(Math.abs(q[0] - G.soul[0]), Math.abs(q[1] - G.soul[1])) <= 1 && tether(q, G.body) <= limit(G) && !same(q, G.inside)) o.push(k(q)); } } return o; };
+// Things the soul can rattle from inside: furniture, and the pictures, vases and candles in the corners of corridors. The ghost goes to the floor beside.
+const host = (G, p) => { const t = tileAt(G, p); return !!t && (t.n ? fill(t) : DECO[t.ex]).includes(l3(p[0]) + 3 * l3(p[1])); };
 const floorBy = (G, q) => { const w = walk(G, G.ghost).dist, t = tileAt(G, q), a = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => sq(t, n)).filter(p => isOpen(G, p) && !isFurn(G, p)), d = p => Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1])); return a.sort((x, y) => d(x) - d(y) || (w[k(x)] ?? 99) - (w[k(y)] ?? 99))[0]; };
 // Where the soul ends up when the body lifts the bones and the tether shortens.
 const haul = G => { if (tether(G.body, G.soul) <= BONES) return null; const p = route(drift(G, G.soul), G.body), i = p.findIndex(q => tether(q, G.body) <= BONES && !isFurn(G, q) && !same(q, G.ghost)); return i < 0 ? [[...G.body]] : p.slice(0, i + 1); };
@@ -328,7 +326,7 @@ function run(G0, cmd) {
       for (let i = 0; i < P.path.length && !stop; i++) {
         const p = P.path[i], from = G[who];
         if ((spotted(G) || (who === B && mirrored(G))) && P.path.slice(i).some(q => same(q, G.ghost))) { G.say[who] = who === B && !mirrored(G) ? 'You stop short. The soul has spotted the ghost ahead.' : 'You stop short. The ghost is ahead.'; break; }
-        G.actions--; G[who] = p; if (who === O) { G.inside = null; lead(from, p); }
+        G.actions--; G[who] = p; if (who === O) { G.inside = host(G, p) ? [...p] : null; lead(from, p); }
         const hit = isOpen(G, p) && same(p, G.ghost) ? who : null; f('step', { who, p, i, left: P.path.slice(i + 1), doom: !!hit }); check('step'); if (G.over) break;
         if (hit) { caught(hit); check('step'); break; }
         const rm = roomOf(G, p), id = rm && rm.c + ',' + rm.r; if (rm && rm !== last && G.cursed.includes(id) && !G.woken.includes(id)) { wake(rm, who); check('step'); break; } last = rm;
@@ -337,12 +335,11 @@ function run(G0, cmd) {
       if (!cmd.at || !tileAt(G, cmd.at)) NO('You can only mark places you’ve found.'); const off = same(G.marks[who], cmd.at); G.marks[who] = off ? null : [...cmd.at]; G.say = Object.assign({}, G.say, off ? {} : { [other(who)]: `The ${who} marked a square for you.` }); f('mark', { who, at: cmd.at, off });
     } else if (cmd.c === 'do') {
       const o = options(G, who).find(o => o.a === cmd.a && (cmd.k == null || o.k === cmd.k) && (cmd.r == null || o.r === cmd.r) && (cmd.id == null || o.id === cmd.id)); if (!o) NO('You can’t do that here.'); if (o.why) NO(o.why + '.');
-      if (o.a === 'throw' && !throwable(G).includes(k(cmd.at || []))) NO('You can’t light a fire there.'); if (o.a === 'enter' && !hosts(G).includes(k(cmd.at || []))) NO('You can’t step into that from here.');
+      if (o.a === 'throw' && !throwable(G).includes(k(cmd.at || []))) NO('You can’t light a fire there.');
       pay(1); spend(o); G.say = {}; const h = held(G, who);
       if (o.a === 'open') { G.known.push(o.id); const t = G.T[o.id], nm = t.n ? `the ${low(t.n)}` : 'another corridor', d = doors(G0).find(d => d.to === o.id && same(d.at, G[who])); look(G); G.say = { [who]: `You found ${nm}.`, [other(who)]: `The ${who} found ${nm}.` }; if (hazy(G, o.id)) G.say.body += ' It’s full of haze: haunted. Warn the soul, who can’t see it.'; f('door', { x: d.x, y: d.y, to: d.to }); }
       if (o.a === 'throw') { G.fire = { at: cmd.at, turns: FIRE }; G.say.body = 'The fire blocks the way for the ghost’s next turn.'; f('throw', { at: cmd.at }); }
       if (o.a === 'rattle') { const on = [...G.inside]; G.lure = { kind: 'rattle', on, at: floorBy(G, on), turns: LURE }; G.say.soul = ''; f('rattle', { at: on }); }
-      if (o.a === 'enter') { lose(); const from = G.soul; G.inside = [...cmd.at]; G.soul = [...cmd.at]; G.say.soul = 'You’re inside it. The ghost can’t touch you in here, and you can rattle it.'; f('enter', { at: G.soul, from }); }
       if (o.a === 'skim') { G.blobs++; G.skimmed = true; G.say.soul = 'You skim a little off the ghost.'; f('skim', { at: G.ghost }); }
       if (o.a === 'exorcise') { const t = roomAtDoor(G, G.body), i = t.c + ',' + t.r, inside = tid(G.ghost) === i, saw = spotted(G), was = G.summon; for (const q of ['cursed', 'live', 'woken']) G[q] = G[q].filter(x => x !== i); const forming = !!was && was.room === t.n; if (forming) { G.summon = null; den(); } else if (inside) { const keep = G.summon; den(); G.summon = keep; }
         G.say = { body: `The ${low(t.n)} is clean. Was anything in there? Ask the soul.`, soul: forming ? `It was forming in there. Now the ghost is ${burning(G) ? 'at the far end of the house' : 'back in the crypt'}.` : inside && saw ? `It worked. The ghost is ${burning(G) ? 'at the far end of the house' : 'back in the crypt'}.` : inside ? 'The body exorcised a room, and something howled.' : `The body exorcised the ${low(t.n)}. The ghost wasn’t in there.` }; f('exorcise', { room: i }); }
@@ -370,6 +367,6 @@ function run(G0, cmd) {
   look(G); return { G, frames };
 }
 const card = (G, r, eye) => { const d = defOf(r), n = goal(r), lines = d.lines(r, eye).map((l, i) => ({ who: l[0], text: l[1], done: r.done || (l.length > 2 ? l[2] : r.s > i) })); return { id: r.id, name: d.name, icons: d.icons, done: r.done, lines, count: (d.count && d.count(r)) || `${lines.filter(l => l.done).length}/${lines.length}`, again: !!(d.again && !r.done && eye && d.again(r, eye)) }; };
-const api = { target, choice, limit, mirrored, seesLive, hosts, hazy, burning, floorBy, fireAt, haul, HOLD, TANK, ENTER, RATTLE, PULL, BACK, FIRE, BURN, SKIM, SCORCH, LURE, child, VERSION: 6, SIGHT, INWALL, TETHER, ACTIONS, THROW, LEVELS, ROOMS, NAMES, DECO, EX, ITEMS, RITUALS, LAST, start, run, plan, reach, options, sight, spotted, walk, drift, route, tether, doors, touching, throwable, inWall, isOpen, isFurn, tileAt, roomOf, roomAtDoor, held, card, live, find, sq, k, unk, same, plural, landing, shape };
+const api = { target, choice, limit, mirrored, seesLive, host, hazy, burning, floorBy, fireAt, haul, HOLD, TANK, RATTLE, PULL, BACK, FIRE, BURN, SKIM, SCORCH, LURE, child, VERSION: 7, SIGHT, INWALL, TETHER, ACTIONS, THROW, LEVELS, ROOMS, NAMES, DECO, EX, ITEMS, RITUALS, LAST, start, run, plan, reach, options, sight, spotted, walk, drift, route, tether, doors, touching, throwable, inWall, isOpen, isFurn, tileAt, roomOf, roomAtDoor, held, card, live, find, sq, k, unk, same, plural, landing, shape };
 if (typeof module !== 'undefined') module.exports = api; root.Rules = api;
 })(typeof window !== 'undefined' ? window : globalThis);

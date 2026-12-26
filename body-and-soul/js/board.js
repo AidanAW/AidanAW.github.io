@@ -81,7 +81,6 @@ function draw() {
     late = (H.d < 99 ? tag(H.at, H.d, '#ffd76a') : '') + (H.pd < 99 ? tag(H.prey, H.pd, '#ff8f8f') : ''); }
   $('things').innerHTML = t;
   let a = ''; if (extra.mode === 'throw') for (const s of R.throwable(G)) { const [x, y] = unk(s); a += `<rect x="${x * 100 + 12}" y="${y * 100 + 12}" width="76" height="76" rx="12" fill="#ff9d3a33" stroke="#ffb45a" stroke-width="4"/>`; }
-  if (extra.mode === 'enter') for (const s of R.hosts(G)) { const [x, y] = mid(unk(s)); a += `<circle cx="${x}" cy="${y}" r="45" fill="#9ff0e433" stroke="#9ff0e4" stroke-width="6" stroke-dasharray="10 9"/>`; }
   const P = extra.plan || W;
   if (P && P.path && P.path.length) { const o = P.from || 0, c = HUE[P.who], last = P.path.length - 1, pts = [G[P.who], ...P.path].map(p => mid(p).join(' ')).join('L');
     a += `<g opacity="${P.who === me ? 1 : .75}"><path d="M${pts}" fill="none" stroke="${INK}" stroke-width="16" stroke-linejoin="round" stroke-linecap="round" opacity=".6"/><path d="M${pts}" fill="none" stroke="${c}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="1 17"/>` + P.path.map((p, i) => { const [x, y] = mid(p), e = i === last; return `<circle cx="${x}" cy="${y}" r="${e ? 27 : 17}" fill="${P.bad ? '#a3152e' : c}" stroke="${INK}" stroke-width="4"/><text x="${x}" y="${y + (e ? 13 : 8)}" text-anchor="middle" font-family="Averia" font-weight="700" font-size="${e ? 36 : 23}" fill="${P.bad ? '#fff' : INK}">${i + 1 + o}</text>`; }).join('') + '</g>'; }
@@ -135,7 +134,6 @@ async function play(f, i, after) {
   if (f.t === 'den') { if (g.over) return; return after(g); }
   if (f.t === 'scream') { S('scream'); after(g); boom(g.body, '#ff5a3c'); return nap(1000); }
   if (f.t === 'wake') { S('wake'); after(g); const X = f.at[0] * 100 + 50, Y = f.at[1] * 100 + 50; if (!soulish) fx([0, 1, 2, 3, 4, 5].map(i => `<image class="flee" style="--a:${i * 60}deg;animation-delay:${i * .06}s;transform-origin:${X}px ${Y}px" href="img/haze.webp" x="${X - 150}" y="${Y - 150}" width="300" height="300"/>`).join(''), 1700); if (f.up && soulish) boom(f.at, '#b9b0ff'); return call(soulish ? f.up ? 'It’s forming' : 'Something stirs' : 'The room wakes', 1500, 'ghost'); }
-  if (f.t === 'enter') { S('lift'); await hop('soul', f.at, 0, 1.6); after(g); return nap(120); }
   if (f.t === 'flare') { S('exorcise'); after(g); boom(f.at, '#ffb45a'); return call('The bones catch', 1400); }
   if (f.t === 'snuff') { S('snuff'); after(g); boom(f.at, '#8d869c'); return call('The flames go out', 1400, 'ghost'); }
   if (f.t === 'door') { S('door'); after(g); const t = g.T[f.to]; fx(`<rect class="dark" x="${t.c * 300}" y="${t.r * 300}" width="300" height="300"/><image class="swing" href="img/door.webp" x="${f.x - 42}" y="${f.y - 52}" width="84" height="105"/>`, 750); return nap(560); }

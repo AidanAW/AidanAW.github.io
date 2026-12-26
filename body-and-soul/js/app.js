@@ -92,6 +92,11 @@ function open() { if (named()) work(async () => { let code; do code = Array.from
 function find() { const code = S.codeIn.toUpperCase().replace(/[^A-Z]/g, ''); if (code.length !== 4) { S.err = 'Room codes have 4 letters.'; return paint(); } work(async () => { if ((await db.ref(ROOT + code + '/made').get()).exists()) watch(code); else S.err = 'There’s no house called ' + code + '.'; }); }
 const sit = i => named() && work(async () => { await ref('players/' + i).set(seatDoc()); });
 function leave() { if (S.seat >= 0 && !S.local) { const r = ref('players/' + S.seat + '/online'); r.onDisconnect().cancel(); r.set(false).catch(() => {}); } reset(); store.set('room', ''); history.replaceState(null, '', location.pathname); $('dlg').close(); if ($('fin').open) $('fin').close(); paint(); }
+// Phones keep pages open for days, so look for a newer version whenever you come back or start a house, and load it if you're not mid-game.
+const BUILD = +((document.querySelector('script[src*="app.js"]') || {}).src || '').split('v=')[1] || 0;
+async function renew() { try { const t = await (await fetch('index.html?t=' + Date.now(), { cache: 'no-store' })).text(), n = +(t.match(/app\.js\?v=(\d+)/) || [])[1] || 0; if (n > BUILD && !new URLSearchParams(location.search).has('u' + n) && !(inGame() && !S.G.over)) { location.replace(location.pathname + '?u' + n + location.hash); return true; } } catch {} return false; }
+const begin = async () => { if (!await renew()) solo(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) renew(); });
 function solo(old) { reset(); S.local = true; S.view = old ? S.view : 'body'; const g = old || newGame(S.level, 'body'); store.set('local', g); fresh(g); }
 const inGame = () => !!S.G && S.G.v === R.VERSION && (S.local || S.seat >= 0 && !!S.players[1]);
 
@@ -101,26 +106,24 @@ function setPlan(p) { S.plan = p; S.mode = null; paint(); }
 function tap(p, door) {
   if (!mine()) return; const G = S.G, me = S.view;
   if (S.mode === 'throw') { if (p && R.throwable(G).includes(k(p))) setPlan({ who: 'body', cmd: { c: 'do', who: 'body', a: 'throw', at: p }, fire: true, spot: p, title: 'Light a fire here?', note: `2 matches, 1 action. The ghost can’t cross it on its next turn, and nor can you. The soul can.${seesIt(G) && R.target(G).why === 'lure' ? ' It’s already going for the noise, though.' : ''}`, go: 'Light it' }); return; }
-  if (S.mode === 'enter') { if (p && R.hosts(G).includes(k(p))) setPlan(enterPlan(p)); return; }
   if (door && !same(G[me], door.at)) return walkTo(door.at, 'Walk to this door?', 'Then you can open it, for 1 more action.');
   if (door) return setPlan(null); if (!p) return;
   if (!R.tileAt(G, p)) return say('You haven’t found what’s there yet.');
-  const what = thing(p); if (what && (me === 'body' || R.isFurn(G, p))) return setPlan(inspect(p, what));
-  walkTo(p, '', '', p);
+  const what = thing(p); if (what) return setPlan(inspect(p, what));
+  walkTo(p);
 }
 function walkTo(p, title, more) {
   const G = S.G, P = R.plan(G, S.view, p); if (P.none) return setPlan(null);
   if (P.no) return setPlan({ info: true, who: S.view, spot: p, at: p, title: 'You can’t go there', note: P.no });
-  setPlan(Object.assign(P, { at: p, cmd: { c: 'move', who: S.view, to: P.to }, title: title || P.title, note: [title ? `${P.title}.` : '', P.note, P.bad ? '' : more, P.bad || !G.lure || !(S.local || S.view === 'soul') ? '' : (l => l && (S.view === 'body' ? 'The soul says: ' + l[0].toLowerCase() + l.slice(1) : l))(heedLine(heed(P), true))].filter(Boolean).join(' '), go: title ? 'Walk there' : 'Go', noise: S.view === 'soul' && !G.inside && R.hosts(G).includes(k(p)) ? p : null }));
+  setPlan(Object.assign(P, { at: p, cmd: { c: 'move', who: S.view, to: P.to }, title: title || P.title, note: [title ? `${P.title}.` : '', P.note, P.bad ? '' : more, P.bad || !G.lure || !(S.local || S.view === 'soul') ? '' : (l => l && (S.view === 'body' ? 'The soul says: ' + l[0].toLowerCase() + l.slice(1) : l))(heedLine(heed(P), true))].filter(Boolean).join(' '), go: title ? 'Walk there' : 'Go' }));
 }
 const nameAt = p => { const w = thing(p); return w ? w.n : 'furniture'; };
-function enterPlan(p) { return { who: 'soul', cmd: { c: 'do', who: 'soul', a: 'enter', at: p }, spot: p, title: `Step into the ${nameAt(p)}?`, note: `${R.ENTER} ectoplasm, 1 action. The ghost can’t touch you in there, but you can’t skim. You can rattle it from inside, for ${R.RATTLE} more.${(l => l && ' If you did: ' + l[0].toLowerCase() + l.slice(1))(heedLine(heed({ lureAt: R.floorBy(S.G, p), into: p }), true))}`, lureAt: R.floorBy(S.G, p), into: p, go: 'Step in' }; }
 function rattlePlan() { const G = S.G, p = G.inside, at = R.floorBy(G, p); return { who: 'soul', cmd: { c: 'do', who: 'soul', a: 'rattle' }, spot: p, lureAt: at, title: `Rattle the ${nameAt(p)}?`, note: [heedLine(heed({ lureAt: at }), true) || 'You can’t see the ghost, so you can’t tell if it’ll come.', `${R.RATTLE} ectoplasm, 1 action. The noise lasts until the ghost reaches it, or ${R.LURE} of its turns.`].join(' '), go: 'Rattle' }; }
 // Noise or body? What the ghost would do, now or if a plan went ahead. Only when the soul can see it, or can see it forming.
 const knows = G => !!G.summon && (G.summon.why === 'bones' || R.seesLive(G, R.find(G, G.summon.room)));
 function heed(P) {
   const G = S.G; if (G.over || !(P && P.lureAt || G.lure) || !(seesIt(G) || knows(G)) || G.hold.soul === 'tune') return null; const g = Object.assign({}, G, knows(G) ? {} : { summon: null });
-  if (P && P.path && P.path.length && !P.bad) { g[P.who] = P.path[P.path.length - 1]; if (P.who === 'soul') g.inside = null; } if (P && P.fire) g.fire = { at: P.spot, turns: 1 }; if (P && P.into) g.soul = g.inside = P.into; return R.choice(g, P && P.lureAt);
+  if (P && P.path && P.path.length && !P.bad) { g[P.who] = P.path[P.path.length - 1]; if (P.who === 'soul') g.inside = null; } if (P && P.fire) g.fire = { at: P.spot, turns: 1 }; return R.choice(g, P && P.lureAt);
 }
 function heedLine(c, would) {
   if (!c) return ''; const hot = R.burning(S.G), prey = hot ? 'bones' : 'body', n = v => (v > 98 ? 'out of reach' : v);
@@ -133,15 +136,19 @@ const THINGS = { cot: { n: 'cot' }, box: { n: 'music box', ritual: { song: 'Once
 function thing(p) { const t = R.tileAt(S.G, p); if (!t) return null; const n = (p[0] % 3) + 3 * (p[1] % 3); if (!t.n) return R.DECO[t.ex].includes(n) ? { n: 'wall ornament', deco: 1 } : null; const id = Object.keys(R.ROOMS[t.n].things).find(q => R.ROOMS[t.n].things[q].includes(n)); return id ? Object.assign({ id, room: t.n }, THINGS[id]) : null; }
 function inspect(p, w) {
   const G = S.G, me = S.view, beside = [-1, 0, 1].flatMap(a => [-1, 0, 1].map(b => [p[0] + a, p[1] + b])).filter(q => R.isOpen(G, q) && !R.isFurn(G, q) && R.tileAt(G, q) === R.tileAt(G, p)), here = beside.some(q => same(q, G[me]));
-  const best = here ? null : beside.map(q => R.plan(G, me, q)).filter(q => q.path).sort((a, b) => a.bad - b.bad || a.cost - b.cost)[0], extra = R.live(G).map(q => (w.ritual || {})[q.id]).filter(Boolean), fill = w.id === 'stove' && me === 'body' && here && R.options(G, me).find(o => o.a === 'stove'), rat = me === 'soul' && R.hosts(G).includes(k(p)); if (me === 'soul' && same(G.inside, p)) return G.blobs >= R.RATTLE && G.actions ? rattlePlan() : { info: true, who: me, spot: p, title: `The ${w.n}`, note: `You’re inside it. Rattling it takes ${R.RATTLE} ectoplasm and 1 action.` };
-  if (rat && G.blobs >= R.ENTER && G.actions) { const e = enterPlan(p); return Object.assign(e, { at: p, note: [w.does, ...extra, e.note].filter(Boolean).join(' ') }); }
+  const best = here ? null : beside.map(q => R.plan(G, me, q)).filter(q => q.path).sort((a, b) => a.bad - b.bad || a.cost - b.cost)[0], extra = R.live(G).map(q => (w.ritual || {})[q.id]).filter(Boolean), fill = w.id === 'stove' && me === 'body' && here && R.options(G, me).find(o => o.a === 'stove');
+  if (me === 'soul') {
+    if (same(G.soul, p)) return G.blobs >= R.RATTLE && G.actions ? rattlePlan() : { info: true, who: me, spot: p, at: p, title: `The ${w.n}`, note: `You’re inside it. Rattling it takes ${R.RATTLE} ectoplasm and 1 action.` };
+    const go = R.plan(G, me, p), at = R.floorBy(G, p), l = heedLine(heed(Object.assign({ lureAt: at }, go)), true);
+    return Object.assign({ who: me, at: p, spot: p, title: `The ${w.n}` }, go.path ? { cmd: { c: 'move', who: me, to: p }, path: go.path, bad: go.bad, lureAt: at, go: 'Go inside' } : { info: true }, { note: [w.does, ...extra, go.no || (go.bad ? `${go.title}. ${go.note}` : `${go.title}, and the tether would be ${R.tether(p, G.body)}.`), go.path && !go.bad ? `Safe from the ghost in there, and ${R.RATTLE} ectoplasm rattles it.${l ? ' If you did: ' + l[0].toLowerCase() + l.slice(1) : ''}` : ''].filter(Boolean).join(' ') });
+  }
   const act = fill && !fill.why ? { cmd: { c: 'do', who: 'body', a: 'stove' }, go: 'Take a match' } : best && !w.deco ? { cmd: { c: 'move', who: me, to: best.to }, path: best.path, bad: best.bad, go: 'Walk there' } : {};
-  return Object.assign({ who: me, at: p, spot: p, info: !act.cmd, title: `The ${w.n}`, note: [w.does, ...extra, w.does && me === 'body' ? '' : 'The soul can step into it from beside it, then rattle it.', act.path ? `Walking there: ${best.title}.${best.bad ? ' ' + best.note : ''}` : ''].filter(Boolean).join(' '), noise: null }, act);
+  return Object.assign({ who: me, at: p, spot: p, info: !act.cmd, title: `The ${w.n}`, note: [w.does, ...extra, w.does && me === 'body' ? '' : 'The soul can go inside it and rattle it.', act.path ? `Walking there: ${best.title}.${best.bad ? ' ' + best.note : ''}` : ''].filter(Boolean).join(' '), noise: null }, act);
 }
 function say(t) { S.plan = null; S.G = Object.assign({}, S.G, { say: Object.assign({}, S.G.say, { [S.view]: t }) }); paint(); }
 function choose(o) {
   const G = S.G, who = S.view, cmd = { c: 'do', who, a: o.a, k: o.k, r: o.r, id: o.id };
-  if (o.a === 'throw' || o.a === 'enter') { S.mode = o.a; S.plan = null; return paint(); } if (o.a === 'rattle') return setPlan(rattlePlan());
+  if (o.a === 'throw') { S.mode = o.a; S.plan = null; return paint(); } if (o.a === 'rattle') return setPlan(rattlePlan());
   if (o.a === 'exorcise') { const t = R.roomAtDoor(G, G.body); return setPlan({ who, cmd, spot: R.sq(t, 4), title: `Exorcise the ${t.n.toLowerCase()}?`, note: `3 matches, 1 action. If the ghost is in this room, or forming in it, it goes back to the crypt. It also clears a haunted room. Ask the soul first.`, go: 'Exorcise' }); }
   if (o.a === 'pull' || o.a === 'back') return setPlan({ who, cmd, spot: o.a === 'pull' ? (R.isOpen(G, G.soul) && !R.isFurn(G, G.soul) ? G.soul : R.landing(G, G.soul)) : G.body, title: o.a === 'pull' ? 'Pull the body here?' : 'Return to the body?', note: `${o.a === 'pull' ? R.PULL : R.BACK} ectoplasm, 1 action, through any walls. You’ll be on the same square.`, go: o.a === 'pull' ? 'Pull' : 'Return' });
   if (o.a === 'pick') return setPlan({ who, cmd, ghostly: o.drag, title: `${o.label}?`, note: `1 action. ${o.how}` + (o.drag ? ` The soul comes ${plural(o.drag.length, 'square')} closer, for free.` : ''), go: 'Pick up' });
@@ -187,7 +194,7 @@ function hud() {      // numbers, rituals and words
   $('tl').textContent = `Tether ${d} of ${R.limit(G)}`; $('tb').innerHTML = beads(d, R.limit(G)); $('al').textContent = `${plural(G.actions, 'action')} left`;
   if (lost || !$('ab').children.length) $('ab').innerHTML = beads(G.actions, R.ACTIONS); $('ab').dataset.n = G.actions; if (lost > 0) [...$('ab').children].slice(G.actions, G.actions + lost).forEach(b => b.classList.add('pop'));
   tally('nerve', G.nerve, G.max, 'nerve left'); tally('matches', G.matches, R.HOLD, `of ${R.HOLD} matches`); tally('blobs', G.blobs, R.TANK, `of ${R.TANK} ectoplasm`); $('ml').textContent = `Matches ${G.matches}/${R.HOLD}`; $('bl').textContent = `Ectoplasm ${G.blobs}/${R.TANK}`;
-  let n = G.say[me] || ''; if (me === 'soul' && !G.over) n = [n, ghostLine(G)].filter(Boolean).join(' ');
+  let n = G.say[me] || ''; if (S.local && me === 'body' && n.endsWith('Ask the soul where it is.') && G.say.soul) n = 'The soul says: ' + G.say.soul[0].toLowerCase() + G.say.soul.slice(1); if (me === 'soul' && !G.over) n = [n, ghostLine(G)].filter(Boolean).join(' ');
   if (P) { n = P.title.startsWith('End') ? `${nameOf(P.who)} wants to end the turn.` : `${nameOf(P.who)} is planning: ${P.title[0].toLowerCase() + P.title.slice(1).replace(/\?$/, '')}.`; if (me === 'soul' && P.fire && seesIt(G)) { const t = R.target(Object.assign({}, G, { fire: { at: P.spot, turns: 2 } })); n += t.why === 'fire' ? ' That would shut the ghost out completely.' : t.why === 'body' ? ` The ghost would be ${plural(t.d, 'step')} from the body.` : ''; }
     if (me === 'soul' && P.who === 'body' && P.path && G.lure) n += ' ' + heedLine(heed(P), true);
     if (me === 'body' && P.who === 'soul' && P.path) { const u = P.path.map(p => R.roomOf(G, p)).find(u => u && u !== R.roomOf(G, G.soul) && R.hazy(G, u.c + ',' + u.r)); if (u) n = `Stop them! The ${u.n.toLowerCase()} is haunted, and they can’t see that. ` + n; } }
@@ -198,11 +205,9 @@ function panel() {
   const G = S.G, me = S.view, P = S.plan, ask = (t, note, no, go) => h('div', { class: 'ask', role: 'group', 'aria-label': t }, h('div', null, h('div', { class: 'big' }, t), h('p', null, note)), h('div', { class: go ? 'two' : '' }, no, go)), nope = btn(P && P.info ? 'Close' : 'Not yet', () => { S.plan = null; S.mode = null; paint(); }, 'no', { 'data-a': 'no' });
   if (G.over && !S.busy) { const w = G.over === 'won'; return [h('div', { class: 'ask' }, h('div', null, h('div', { class: 'big' }, w ? 'Body and soul, together again' : 'Out of nerve'), h('p', null, w ? `You got out in ${plural(G.turn, 'turn')}, and the ghost caught you ${G.caught === 1 ? 'once' : G.caught ? plural(G.caught, 'time') : 'never'}.`.replace('caught you never', 'never caught you') : `The house keeps you both. You finished ${G.last ? 'all three rituals, but not the last one' : plural(G.rituals.filter(r => r.done).length, 'ritual')}.`)), h('div', { class: S.local ? '' : 'two' }, btn('New house', () => restart(false), 'go'), S.local ? null : btn('Swap roles', () => restart(true))))]; }
   if (P) { const a = ask(P.title, P.note, nope, P.cmd ? btn(P.go, () => send(P.cmd), 'go', { 'data-a': 'yes', disabled: P.bad || !mine() }) : null), more = [];
-    if (P.noise && G.blobs >= R.ENTER && G.actions) more.push(btn('Step into it', () => setPlan(enterPlan(P.noise)), 'mini', { 'data-a': 'noise' }));
     if (P.at) { const off = same(G.marks[me], P.at); more.push(btn(off ? 'Remove my mark' : S.local ? 'Mark this square' : `Mark it for ${nameOf(other(me))}`, () => send({ c: 'mark', who: me, at: P.at }), 'mini', { 'data-a': 'mark' })); }
     if (more.length) a.append(h('div', { class: more.length > 1 ? 'two' : '' }, more)); return [a]; }
   if (S.mode === 'throw') return [ask('Light it where?', `Tap a glowing square, up to ${R.THROW} steps away.`, nope)];
-  if (S.mode === 'enter') return [ask('Step into what?', 'Tap anything glowing. It costs 1 ectoplasm.', nope)];
   const o = R.options(G, me), cost = q => [q.matches ? plural(q.matches, 'match') : '', q.blobs ? q.blobs + ' ectoplasm' : ''].filter(Boolean).join(', ') || ('1 action');
   return [h('div', { class: 'acts' }, o.map(q => h('button', { type: 'button', class: 'card' + (q.hot ? ' hot' : ''), 'data-a': q.a, disabled: !mine() || !!q.why, onclick: () => choose(q) }, h('b', null, q.label), q.why || cost(q))))];
 }
@@ -223,7 +228,7 @@ function home() {
   const old = store.get('local', null), go = old && !old.over && old.T && old.v === R.VERSION;
   return [title(), h('div', { class: 'home' }, h('p', { class: 'lead' }, 'You died, a bit. Your soul is tied to your body, and the house has a ghost that only the soul can see. Finish three rituals, then the last one, and get put back together.'), err(),
     seg('How fast is the ghost?', Object.entries(R.LEVELS).map(([v, l]) => [v, l.name]), S.level, v => { S.level = v; store.set('level', v); }),
-    go ? h('div', { class: 'stack' }, btn(`Carry on practising (turn ${old.turn})`, () => solo(old), 'go'), btn('Practise in a new house', () => solo())) : btn('Practise on this phone, playing both', () => solo(), online ? 'no' : 'go'),
+    go ? h('div', { class: 'stack' }, btn(`Carry on practising (turn ${old.turn})`, () => solo(old), 'go'), btn('Practise in a new house', begin)) : btn('Practise on this phone, playing both', begin, online ? 'no' : 'go'),
     online ? h('div', { class: 'stack' }, h('h2', null, 'Play on two phones'), nick(), seg('You play', [['body', 'The body'], ['soul', 'The soul']], S.role, v => { S.role = v; store.set('role', v); }), btn(working ? 'Unlocking…' : 'Open a house', open, 'go', { disabled: working || !S.uid }),
       h('div', null, h('label', { for: 'code' }, 'Got a code?'), h('div', { class: 'row' }, h('input', { type: 'text', id: 'code', maxlength: 4, autocapitalize: 'characters', autocomplete: 'off', placeholder: '4 letters', value: S.codeIn, oninput: e => { S.codeIn = e.target.value; }, onkeydown: e => { if (e.key === 'Enter') find(); } }), btn('Join', find, 'no', { disabled: working || !S.uid })))) : null,
     btn('How to play', () => sheet('rules')))];
@@ -265,7 +270,7 @@ function sheet(which) {
       p(b('Seeing. '), `You see ${R.SIGHT} steps ahead, as you’d walk it. Your view is in full colour, your other half’s is paler, and grey is only remembered.`), p(b('The ghost '), 'wakes at the end of turn 2. After each of your turns it rolls a die and walks that far towards the body, or the soul if only the soul is within reach. If it catches either of you, you lose 1 nerve and it goes home to the crypt.'),
       p(b('Matches. '), `You can hold ${R.HOLD}, and the kitchen stove gives 1 per action. A fire costs 2 and blocks the way for the ghost’s next turn. You can only have one, and a scorched square won’t light again for ${R.SCORCH} turns. To exorcise a room, stand at its door with 3 matches while the ghost is inside. That sends it back to the crypt. It also clears a haunted room.`),
       p(b('Ectoplasm. '), `You can hold ${R.TANK}. The soul skims 1 off the ghost, once a turn, from within ${R.SKIM} squares of it. For ${R.PULL}, pull the body to you. For ${R.BACK}, fly back to it.`),
-      p(b('Stepping into things. '), `For ${R.ENTER} ectoplasm the soul can step into furniture, or a picture or vase in a corridor, from beside it. The ghost can’t touch you in there. For ${R.RATTLE} more you can rattle it, and the ghost goes for the noise if it’s nearer than the body. If they’re level, it goes for the body. The noise ends when the ghost reaches it, or after ${R.LURE} of its turns. You can’t skim from inside.`),
+      p(b('Rattling. '), `The soul can go inside furniture, or a picture or vase in a corridor, where the ghost can’t touch it. From in there, ${R.RATTLE} ectoplasm rattles it. The ghost goes for the noise if it’s nearer than the body. If they’re level, it goes for the body. The noise ends when the ghost reaches it, or after ${R.LURE} of its turns.`),
       p(b('Carrying. '), 'Picking up and putting down cost 1 action each. Everything you carry gets in your way somehow, and you’re told how before you pick it up.'),
 p(b('Haunted rooms '), 'are full of haze that only the body can see, so warn the soul. When either of you walks into one, it wakes. Half the time the ghost starts its next turn in there, and only the soul can see it forming. Finishing a ritual haunts 2 more rooms.')), close('Got it')]
     : [h('h2', null, S.local ? 'Practice' : 'House ' + S.room), btn('How to play', () => sheet('rules')), btn('Playtest notes', () => sheet('note')), btn('Sound: ' + (Sound.on ? 'on' : 'off'), () => { Sound.on = !Sound.on; store.set('sound', Sound.on); Sound.play('die'); sheet('menu'); }), btn('Give up and start a new house', () => restart(false)), S.local ? null : btn('New house, swapping roles', () => restart(true)), btn(S.local ? 'Go to the start page' : 'Leave this game', leave), close('Back to the house')]));

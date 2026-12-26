@@ -18,6 +18,8 @@ Numbers to tune (sight, tether, actions, limits, fire, noise, ghost die, nerve) 
 
 ## Data
 
+Open pages look for a newer `?v=` in `index.html` and reload themselves between games.
+
 Rooms are under `bodysoul/rooms/` in Firebase. Playtest notes go to `bodysoul/notes/`, and every game's moves to `bodysoul/logs/` (after each turn). `node tests/replay.js log.json` replays a log exactly. The permissions are the `"bodysoul"` block in `../firebase-rules.json`.
 
 ## Tests
