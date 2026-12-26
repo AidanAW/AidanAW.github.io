@@ -3,7 +3,7 @@
 // A game is one plain object, G. run(G, cmd) returns { G, frames } or { no: 'why not' }.
 // Every random choice comes from G.rs, so the other phone can replay a command and see the same thing happen.
 (function (root) {
-const SIGHT = 6, INWALL = 3, TETHER = 6, ACTIONS = 10, THROW = 4, LURE = 2, FIRE = 1, HOLD = 5, TANK = 6, RATTLE = 3, PULL = 4, BACK = 3, SKIM = 2, SCORCH = 5, BONES = 4, BIND = 3, ROT = 14;      // LURE, FIRE, BIND: how many ghost turns a noise, a fire and the pentagram last. ROT: the most wall squares that can be rotten. HOLD, TANK: the most matches and ectoplasm you can have. BONES: the tether while you carry them
+const SIGHT = 6, INWALL = 3, TETHER = 6, ACTIONS = 10, THROW = 4, LURE = 2, FIRE = 1, HOLD = 5, TANK = 6, RATTLE = 3, PULL = 4, BACK = 3, SKIM = 2, SCORCH = 5, BONES = 4, BIND = 2, ROT = 14;      // LURE, FIRE, BIND: how many ghost turns a noise, a fire and the pentagram last. ROT: the most wall squares that can be rotten. HOLD, TANK: the most matches and ectoplasm you can have. BONES: the tether while you carry them
 const LEVELS = {
   gentle: { name: 'Gentle', die: [2, 2, 3, 3, 4, 5], nerve: 4 },
   normal: { name: 'Normal', die: [2, 3, 4, 5, 6, 6], nerve: 3 },
@@ -243,7 +243,7 @@ const child = G => G.rituals.find(r => r.id === 'shadow' && !r.done);
 
 /* ---------- Starting ---------- */
 function start(o = {}) {
-  const G = { v: 8, gid: o.gid || '', level: LEVELS[o.level] ? o.level : 'normal', rs: 0, h: '', turn: 1, actions: ACTIONS, matches: HOLD, blobs: 3, hold: { body: null, soul: null }, items: {}, glow: [], cursed: [], live: [], woken: [], summon: null, bound: 0, rot: null, news: '', lure: null, fire: null, scorch: {}, marks: { body: null, soul: null }, skimmed: false, inside: null, hazed: [], seen: null, met: [], hit: null, over: null, last: null, caught: 0, say: {} };
+  const G = { v: 9, gid: o.gid || '', level: LEVELS[o.level] ? o.level : 'normal', rs: 0, h: '', turn: 1, actions: ACTIONS, matches: HOLD, blobs: 3, hold: { body: null, soul: null }, items: {}, glow: [], cursed: [], live: [], woken: [], summon: null, bound: 0, rot: null, news: '', lure: null, fire: null, scorch: {}, marks: { body: null, soul: null }, skimmed: false, inside: null, hazed: [], seen: null, met: [], hit: null, over: null, last: null, caught: 0, say: {} };
   G.rs = (o.seed ?? Math.floor(Math.random() * 2 ** 31)) | 0; G.h = String(G.rs);
   G.nerve = G.max = LEVELS[G.level].nerve; const ids = o.rituals || deal(G); if (o.rituals) G.h += '.' + ids; house(G, ids.map(i => RITUALS[i].room).filter(Boolean), ids.includes('bells')); const h = G.T[G.hall]; G.body = sq(h, 4); G.soul = sq(h, 4); G.ghost = pick(G, free(G, 'Crypt'));
   G.rituals = ids.map(id => ({ id, s: 0, d: null, done: false })); G.lastId = o.last || pick(G, Object.keys(LAST));
@@ -418,6 +418,6 @@ function run(G0, cmd) {
   look(G); return { G, frames };
 }
 const card = (G, r, eye) => { const d = defOf(r), n = goal(r), lines = d.lines(r, eye).map((l, i) => ({ who: l[0], text: l[1], done: r.done || (l.length > 2 ? l[2] : r.s > i) })); return { id: r.id, name: d.name, icons: d.icons, kind: KIND[kindOf(r.id)] || '', done: r.done, lines, count: (d.count && d.count(r)) || `${lines.filter(l => l.done).length}/${lines.length}`, again: !!(d.again && !r.done && eye && d.again(r, eye)) }; };
-const api = { target, choice, limit, mirrored, seesLive, host, hazy, floorBy, fireAt, haul, HOLD, TANK, RATTLE, PULL, BACK, FIRE, SKIM, BIND, ROT, CORNERS, rotten, kind, middle, starry, pairs, KINDS, deal, SCORCH, LURE, child, VERSION: 8, SIGHT, INWALL, TETHER, ACTIONS, THROW, LEVELS, ROOMS, NAMES, DECO, EX, ITEMS, RITUALS, LAST, start, run, plan, reach, options, sight, spotted, walk, drift, route, tether, doors, touching, throwable, inWall, isOpen, isFurn, tileAt, roomOf, roomAtDoor, held, card, live, find, sq, k, unk, same, plural, landing, shape };
+const api = { target, choice, limit, mirrored, seesLive, host, hazy, floorBy, fireAt, haul, HOLD, TANK, RATTLE, PULL, BACK, FIRE, SKIM, BIND, ROT, CORNERS, rotten, kind, middle, starry, pairs, KINDS, deal, SCORCH, LURE, child, VERSION: 9, SIGHT, INWALL, TETHER, ACTIONS, THROW, LEVELS, ROOMS, NAMES, DECO, EX, ITEMS, RITUALS, LAST, start, run, plan, reach, options, sight, spotted, walk, drift, route, tether, doors, touching, throwable, inWall, isOpen, isFurn, tileAt, roomOf, roomAtDoor, held, card, live, find, sq, k, unk, same, plural, landing, shape };
 if (typeof module !== 'undefined') module.exports = api; root.Rules = api;
 })(typeof window !== 'undefined' ? window : globalThis);

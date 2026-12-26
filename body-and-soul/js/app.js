@@ -188,8 +188,7 @@ function ghostLine(G) {
   const t = R.target(G), at = p => t.w.dist[k(p)], s = at(G.soul), b = at(G.body);
   if (G.lure) return heedLine(heed());
   if (t.why === 'fire') return 'The fire has the ghost shut out.';
-  const top = ` It moves up to ${Math.max(...R.LEVELS[G.level].die)}.`;
-  return (s === undefined ? `The ghost can’t reach you in ${G.inside ? 'here' : 'the wall'}. It’s ${plural(b, 'step')} from the body.` : s === b ? `The ghost is ${plural(s, 'step')} from you both.` : `The ghost is ${plural(s, 'step')} from you and ${b} from the body.`) + (G.fire ? ' That’s going round the fire.' : '') + top;
+  return (s === undefined ? `The ghost can’t reach you in ${G.inside ? 'here' : 'the wall'}. It’s ${plural(b, 'step')} from the body.` : s === b ? `The ghost is ${plural(s, 'step')} from you both.` : `The ghost is ${plural(s, 'step')} from you and ${b} from the body.`) + (G.fire ? ' That’s going round the fire.' : '');
 }
 function frame() {      // the parts that stay put while the game goes on
   if (S.where === 'game' + S.local) return; S.where = 'game' + S.local;
@@ -198,7 +197,9 @@ function frame() {      // the parts that stay put while the game goes on
     h('div', { id: 'panel' }), btn('End our turn', endTurn, 'go', { id: 'end' }));
   B.mount($('board'), tap, () => sheet('note'));
 }
+const dice = l => R.LEVELS[l].die.map(n => `<i>${n}</i>`).join(''), rolls = l => `The ghost’s die: ${R.LEVELS[l].die.join(', ')}`;
 function hud() {      // numbers, rituals and words
+  const od = $('odds'); if (od.dataset.l !== S.G.level) { od.dataset.l = S.G.level; od.innerHTML = dice(S.G.level); od.setAttribute('aria-label', rolls(S.G.level)); }
   const G = S.G, me = S.view, d = R.tether(G.body, G.soul), lost = (+$('ab').dataset.n || 0) - G.actions, P = S.busy ? null : theirPlan();
   $('tl').textContent = `Tether ${d} of ${R.limit(G)}`; $('tb').innerHTML = beads(d, R.limit(G)); $('al').textContent = `${plural(G.actions, 'action')} left`;
   if (lost || !$('ab').children.length) $('ab').innerHTML = beads(G.actions, R.ACTIONS); $('ab').dataset.n = G.actions; if (lost > 0) [...$('ab').children].slice(G.actions, G.actions + lost).forEach(b => b.classList.add('pop'));
@@ -212,7 +213,7 @@ function hud() {      // numbers, rituals and words
 }
 function panel() {
   const G = S.G, me = S.view, P = S.plan, ask = (t, note, no, go) => h('div', { class: 'ask', role: 'group', 'aria-label': t }, h('div', null, h('div', { class: 'big' }, t), h('p', null, note)), h('div', { class: go ? 'two' : '' }, no, go)), nope = btn(P && P.info ? 'Close' : 'Not yet', () => { S.plan = null; S.mode = null; paint(); }, 'no', { 'data-a': 'no' });
-  if (G.over && !S.busy) { const w = G.over === 'won'; return [h('div', { class: 'ask' }, h('div', null, h('div', { class: 'big' }, w ? 'Body and soul, together again' : 'Out of nerve'), h('p', null, w ? `You got out in ${plural(G.turn, 'turn')}, and the ghost caught you ${G.caught === 1 ? 'once' : G.caught ? plural(G.caught, 'time') : 'never'}.`.replace('caught you never', 'never caught you') : `The house keeps you both. You finished ${G.last ? 'all three rituals, but not the last one' : plural(G.rituals.filter(r => r.done).length, 'ritual')}.`)), h('div', { class: S.local ? '' : 'two' }, btn('New house', () => restart(false), 'go'), S.local ? null : btn('Swap roles', () => restart(true))))]; }
+  if (G.over && !S.busy) { const w = G.over === 'won'; return [h('div', { class: 'ask' }, h('div', null, h('div', { class: 'big' }, w ? 'Body and soul, together again' : 'Out of nerve'), h('p', null, w ? `You got out in ${plural(G.turn, 'turn')}, and the ghost caught you ${G.caught === 1 ? 'once' : G.caught ? plural(G.caught, 'time') : 'never'}.`.replace('caught you never', 'never caught you') : `The house keeps you both. You finished ${G.last ? 'all three rituals, but not the last one' : plural(G.rituals.filter(r => r.done).length, 'ritual')}.`)), h('div', { class: 'two' }, btn('New house', () => restart(false), 'go'), S.local ? null : btn('Swap roles', () => restart(true)), btn('Back to the menu', leave)))]; }
   if (P) { const a = ask(P.title, P.note, nope, P.cmd ? btn(P.go, () => send(P.cmd), 'go', { 'data-a': 'yes', disabled: P.bad || !mine() }) : null), more = [];
     if (P.at) { const off = same(G.marks[me], P.at); more.push(btn(off ? 'Remove my mark' : S.local ? 'Mark this square' : `Mark it for ${nameOf(other(me))}`, () => send({ c: 'mark', who: me, at: P.at }), 'mini', { 'data-a': 'mark' })); }
     if (more.length) a.append(h('div', { class: more.length > 1 ? 'two' : '' }, more)); return [a]; }
@@ -236,7 +237,7 @@ const title = () => h('div', { class: 'title', svg: '<img class="hall" src="img/
 function home() {
   const old = store.get('local', null), go = old && !old.over && old.T && old.v === R.VERSION;
   return [title(), h('div', { class: 'home' }, h('p', { class: 'lead' }, 'You died, a bit. Your soul is tied to your body, and the house has a ghost that only the soul can see. Finish three rituals, then the last one, and get put back together.'), err(),
-    seg('How fast is the ghost?', Object.entries(R.LEVELS).map(([v, l]) => [v, l.name]), S.level, v => { S.level = v; store.set('level', v); }), h('p', { class: 'small' }, `It moves ${Math.min(...R.LEVELS[S.level].die)} to ${Math.max(...R.LEVELS[S.level].die)} steps a turn.`),
+    seg('How fast is the ghost?', Object.entries(R.LEVELS).map(([v, l]) => [v, l.name]), S.level, v => { S.level = v; store.set('level', v); }), h('div', { class: 'odds' }, h('p', { class: 'small' }, 'Each turn it rolls this die and moves that many steps:'), h('div', { class: 'dice', role: 'img', 'aria-label': rolls(S.level), svg: dice(S.level) })),
     go ? h('div', { class: 'stack' }, btn(`Carry on practising (turn ${old.turn})`, () => solo(old), 'go'), btn('Practise in a new house', begin)) : btn('Practise on this phone, playing both', begin, online ? 'no' : 'go'),
     online ? h('div', { class: 'stack' }, h('h2', null, 'Play on two phones'), nick(), seg('You play', [['body', 'The body'], ['soul', 'The soul']], S.role, v => { S.role = v; store.set('role', v); }), btn(working ? 'Unlocking…' : 'Open a house', open, 'go', { disabled: working || !S.uid }),
       h('div', null, h('label', { for: 'code' }, 'Got a code?'), h('div', { class: 'row' }, h('input', { type: 'text', id: 'code', maxlength: 4, autocapitalize: 'characters', autocomplete: 'off', placeholder: '4 letters', value: S.codeIn, oninput: e => { S.codeIn = e.target.value; }, onkeydown: e => { if (e.key === 'Enter') find(); } }), btn('Join', find, 'no', { disabled: working || !S.uid })))) : null,
@@ -278,7 +279,7 @@ function sheet(which) {
     : which === 'rules' ? [h('h2', null, 'How to play'), h('div', { class: 'rules' },
       p(`You’re one person in two pieces, tied together by a tether ${R.TETHER} squares long. You share ${R.ACTIONS} actions a turn, in any order. Everything costs 1 action, plus any matches or ectoplasm it needs. Talk all you like.`), p(b('Tapping. '), 'Tap a square or a door to walk there. Tap a thing to see what it does. You can mark any square for the other player, for free. When you’re beside something you can use, like a door, its button appears.'),
       p(b('The body '), 'uses doors and lifts ordinary objects. It sees haunted rooms, and things in the walls that the soul can’t, but not the ghost until it’s too late.'), p(b('The soul '), `drifts through walls and sees the ghost. Inside a wall it’s safe, but only sees ${R.INWALL} squares.`),
-      p(b('Seeing. '), `You see ${R.SIGHT} steps ahead, as you’d walk it. Your view is in full colour, your other half’s is paler, and grey is only remembered.`), p(b('The ghost '), 'wakes at the end of turn 2. After each of your turns it rolls a die and walks that far towards the body, or the soul if only the soul is within reach. If it catches either of you, you lose 1 nerve and it goes home to the crypt.'),
+      p(b('Seeing. '), `You see ${R.SIGHT} steps ahead, as you’d walk it. Your view is in full colour, your other half’s is paler, and grey is only remembered.`), p(b('The ghost '), 'wakes at the end of turn 2. After each of your turns it rolls a die (its six faces are in the corner of the board) and walks that far towards the body, or the soul if only the soul is within reach. If it catches either of you, you lose 1 nerve and it goes home to the crypt.'),
       p(b('Matches. '), `You can hold ${R.HOLD}, and the kitchen stove gives 1 per action. A fire costs 2 and blocks the way for the ghost’s next turn. You can only have one, and a scorched square won’t light again for ${R.SCORCH} turns. To exorcise a room, stand at its door with 3 matches while the ghost is inside. That sends it back to the crypt. It also clears a haunted room.`),
       p(b('Ectoplasm. '), `You can hold ${R.TANK}. The soul skims 1 off the ghost, once a turn, from within ${R.SKIM} squares of it. For ${R.PULL}, pull the body to you. For ${R.BACK}, fly back to it.`),
       p(b('Rattling. '), `The soul can go inside furniture, or a picture or vase in a corridor, where the ghost can’t touch it. From in there, ${R.RATTLE} ectoplasm rattles it. The ghost goes for the noise if it’s nearer than the body. If they’re level, it goes for the body. The noise ends when the ghost reaches it, or after ${R.LURE} of its turns.`),
@@ -297,7 +298,7 @@ function ending(g) {
     h('div', { class: 'last' }, h('h2', null, won ? 'Whole again' : 'The house keeps you'),
       h('p', null, won ? `Body and soul walk out together, on turn ${g.turn}. The ghost caught you ${g.caught === 1 ? 'once' : g.caught === 2 ? 'twice' : g.caught + ' times'}.`.replace('caught you 0 times', 'never caught you') : `It caught the ${e.who || g.hit || 'body'}${room} on turn ${g.turn}, and your nerve is gone.`),
       h('ul', null, all.map(r => { const c = R.card(g, r, S.view); return h('li', { class: r.done ? 'did' : '' }, h('img', { src: `img/i-${c.icons[0]}.webp`, alt: '' }), h('span', null, c.name), h('b', null, r.done ? 'Done' : c.count)); })),
-      btn('Play again', () => { close(); restart(false); }, 'go'), h('div', { class: 'two' }, S.local ? null : btn('Swap roles', () => { close(); restart(true); }), btn('See the house', () => { close(); B.map(true); }), S.local ? btn('Add a note', () => { close(); sheet('note'); }) : null)));
+      btn('Play again', () => { close(); restart(false); }, 'go'), h('div', { class: 'two' }, S.local ? null : btn('Swap roles', () => { close(); restart(true); }), btn('See the house', () => { close(); B.map(true); }), S.local ? btn('Add a note', () => { close(); sheet('note'); }) : null), btn('Back to the menu', leave)));
   if ($('dlg').open) $('dlg').close(); if (!d.open) d.showModal(); d.scrollTop = 0; Sound.play(won ? 'won' : 'snuff'); if (!won) setTimeout(() => { if (d.open) Sound.play('lost'); }, 1500);
 }
 

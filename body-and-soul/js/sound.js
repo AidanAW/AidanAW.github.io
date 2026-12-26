@@ -71,7 +71,8 @@ const SOUNDS = {
   won() { [196, 247, 294, 392].forEach((f, i) => strike(i * 340, BELL, f, 2600, .2, .6, .1)); air(0, 220, 1100, 2200, .14, { echo: .6 }); },
   lost() { [131, 124, 98].forEach((f, i) => strike(i * 700, BELL, f, 3000, .32, .6, .2)); thud(1400, 60, 28, 1600, .5, .5); },
 };
-function play(name, i = 0) { if (!api.on || !SOUNDS[name]) return; try { if (!ac) { ac = new (root.AudioContext || root.webkitAudioContext)(); build(ac); } if (ac.state === 'suspended') ac.resume(); SOUNDS[name](i); } catch (e) { console.warn(e); } }
+let rest;      // the sound system sleeps when nothing has played for a while, or it keeps the phone warm
+function play(name, i = 0) { if (!api.on || !SOUNDS[name]) return; try { if (!ac) { ac = new (root.AudioContext || root.webkitAudioContext)(); build(ac); } if (ac.state === 'suspended') ac.resume(); SOUNDS[name](i); clearTimeout(rest); rest = setTimeout(() => { if (ac.state === 'running') ac.suspend().catch(() => {}); }, 7000); } catch (e) { console.warn(e); } }
 // for tests: the sound as numbers
 async function render(name, secs = 3) { const keep = [ac, dry, wet]; ac = new OfflineAudioContext(1, 44100 * secs, 44100); build(ac); SOUNDS[name](0); const c = ac;[ac, dry, wet] = keep; return (await c.startRendering()).getChannelData(0); }
 const api = { on: true, play, render, names: Object.keys(SOUNDS) }; root.Sound = api;

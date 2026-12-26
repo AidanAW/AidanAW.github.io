@@ -27,7 +27,7 @@ async function paintHouse(g, job) {
 const HTML = `<svg id="svg" role="img" aria-label="The board. Tap a square to plan a move." xmlns="${NS}"><defs><radialGradient id="warm"><stop offset="0" stop-color="#ffc864" stop-opacity=".62"/><stop offset=".6" stop-color="#ff9d3a" stop-opacity=".36"/><stop offset="1" stop-color="#ff7a2a" stop-opacity=".2"/></radialGradient><clipPath id="cK"></clipPath><clipPath id="cM"></clipPath><clipPath id="cP"></clipPath></defs>
 <rect x="-1500" y="-1500" width="5000" height="5000" fill="#08060f"/><image id="iG" clip-path="url(#cK)"/><g opacity=".5"><image id="iP" clip-path="url(#cP)"/></g><g clip-path="url(#cM)"><image id="iM"/><rect id="tint" width="1800" height="1800" fill="#4a6cb0" opacity="0"/></g>
 <path id="eP" fill="none" stroke-width="3.5" stroke-dasharray="2 11" stroke-linecap="round" opacity=".75"/><path id="eM" fill="none" stroke-width="4" stroke-dasharray="2 11" stroke-linecap="round"/><g id="things"></g><g id="plan"></g><g id="tokens"></g><g id="fx"></g></svg>
-<div id="gloom"></div><div id="call" hidden></div><div id="die" hidden></div><div id="tools"><button type="button" id="jot">Note</button><button type="button" id="centre" hidden>Back to me</button><button type="button" id="map" aria-pressed="false">Map</button></div>`;
+<div id="odds" class="dice" role="img"></div><div id="gloom"></div><div id="call" hidden></div><div id="die" hidden></div><div id="tools"><button type="button" id="jot">Note</button><button type="button" id="centre" hidden>Back to me</button><button type="button" id="map" aria-pressed="false">Map</button></div>`;
 function mount(el, onTap, onNote) {
   el.innerHTML = HTML; tok = {}; built = ''; drawing = null; cam = null; mapOn = false; cc = null; W = null; shot = null; was = { view: null, set: new Set() }; moving.clear();
   $('tokens').innerHTML = '<path id="th" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="2 12" opacity=".9"/>';
@@ -104,6 +104,9 @@ function draw() {
   ['child', 'body', 'soul', 'ghost'].sort((p, q) => tok[p].y - tok[q].y).forEach(n => $('tokens').append(tok[n].g)); follow();
   $('centre').hidden = !cam || mapOn; $('map').textContent = mapOn ? 'Close map' : 'Map'; $('map').setAttribute('aria-pressed', mapOn);
 }
+
+// flickering candles, pulsing rings and so on: one small step at a time, and only while there are any to see
+let step = 0; setInterval(() => { const s = $('svg'); if (!s || document.hidden || calm.matches || document.querySelector('dialog[open]') || !s.querySelector('.warm,.flick,.hark,.heading,.forming,.beat,.creep,.inhab')) return; s.style.setProperty('--n', ++step); if (step % 2) s.classList.toggle('beat2'); }, 240);
 
 /* ---------- Movement ---------- */
 function pose(n, o) {
