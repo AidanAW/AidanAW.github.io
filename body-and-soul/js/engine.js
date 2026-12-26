@@ -3,7 +3,7 @@
 // A game is one plain object, G. run(G, cmd) returns { G, frames } or { no: 'why not' }.
 // Every random choice comes from G.rs, so the other phone can replay a command and see the same thing happen.
 (function (root) {
-const SIGHT = 6, INWALL = 3, TETHER = 6, ACTIONS = 10, THROW = 4, LURE = 2, FIRE = 1, HOLD = 5, TANK = 6, RATTLE = 3, PULL = 4, BACK = 3, SKIM = 2, SCORCH = 5, BURN = 5, BONES = 4;      // LURE, FIRE, BURN: how many ghost turns a noise, a fire and the bones last. HOLD, TANK: the most matches and ectoplasm you can have. BONES: the tether while you carry them
+const SIGHT = 6, INWALL = 3, TETHER = 6, ACTIONS = 10, THROW = 4, LURE = 2, FIRE = 1, HOLD = 5, TANK = 6, RATTLE = 3, PULL = 4, BACK = 3, SKIM = 2, SCORCH = 5, BONES = 4, BIND = 3, ROT = 14;      // LURE, FIRE, BIND: how many ghost turns a noise, a fire and the pentagram last. ROT: the most wall squares that can be rotten. HOLD, TANK: the most matches and ectoplasm you can have. BONES: the tether while you carry them
 const LEVELS = {
   gentle: { name: 'Gentle', die: [2, 2, 3, 3, 4, 5], nerve: 4 },
   normal: { name: 'Normal', die: [2, 3, 4, 5, 6, 6], nerve: 3 },
@@ -18,9 +18,13 @@ const ROOMS = {
   Parlour: { f: [0, 2], no: '', things: { orb: [0], piano: [2] } },
   'Dining room': { f: [0, 3, 6, 8], no: 'W', things: { table: [0, 3, 6], vase: [8] } },
   Observatory: { f: [2, 8], no: '', things: { telescope: [2], charts: [8] } },
-  Crypt: { f: [4], no: '', things: { coffin: [4] } },
+  'Ritual room': { f: [0, 2], no: 'NEW', things: { post: [0, 2] } },
+  // the crypt is two tiles long: a statue facing you as you come in, then the coffin, with an urn in one far corner. Tomb + the way it runs from the door.
+  Crypt: { f: [4], no: '', things: { statue: [4] } }, TombN: { f: [4, 0], things: { coffin: [4], urn: [0] } }, TombE: { f: [4, 2], things: { coffin: [4], urn: [2] } }, TombS: { f: [4, 8], things: { coffin: [4], urn: [8] } }, TombW: { f: [4, 6], things: { coffin: [4], urn: [6] } },
 };
-const NAMES = Object.keys(ROOMS).filter(n => n !== 'Crypt');
+const NAMES = ['Nursery', 'Library', 'Kitchen', 'Chapel', 'Parlour', 'Dining room', 'Observatory'];      // in every house
+const kind = t => ROOMS[t.k || t.n];
+const CORNERS = [1, 5, 8, 6, 3];      // the five points of the pentagram, going round
 // Pictures, vases and candles in the corners of each shape of corridor (see tools/art.js).
 const DECO = { NS: [0, 2, 6], EW: [0, 2, 8], NE: [0, 6, 8], ES: [0, 2, 6], SW: [0, 2, 8], NW: [2, 6, 8], NES: [0, 6, 2], ESW: [0, 2, 6], NSW: [2, 8, 0], NEW: [0, 6, 8], NESW: [0, 2, 8] };
 const EX = { N: [1, 0, 0, -1, 'S'], S: [1, 2, 0, 1, 'N'], W: [0, 1, -1, 0, 'E'], E: [2, 1, 1, 0, 'W'] }, DIR = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -36,13 +40,13 @@ const shuffle = (G, a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--
 
 /* ---------- The house ---------- */
 // Hall in the middle, the crypt at the end of a two-tile corridor, one ring to run round, and rooms hung off the corridors.
-function house(G) {
+function house(G, extra = [], beside2 = false) {
   for (let tries = 0; tries < 4000; tries++) {
     const T = {}, id = (c, r) => c + ',' + r, put = (c, r, n) => (T[id(c, r)] = { c, r, n: n || '', ex: '' });
     const join = (a, d) => { const b = T[id(a.c + EX[d][2], a.r + EX[d][3])]; if (!a.ex.includes(d)) a.ex += d; if (!b.ex.includes(EX[d][4])) b.ex += EX[d][4]; };
     const hall = put(0, 0), d = pick(G, ['N', 'E', 'S', 'W']), [, , dx, dy, back] = EX[d];
     const c1 = put(dx, dy), c2 = put(2 * dx, 2 * dy), turn = pick(G, [d, d, ...'NESW'.split('').filter(q => q !== d && q !== back)]);
-    const cr = put(2 * dx + EX[turn][2], 2 * dy + EX[turn][3], 'Crypt'); join(hall, d); join(c1, d); join(c2, turn); [c1, c2].forEach(t => { t.arm = 1; });
+    const cr = put(2 * dx + EX[turn][2], 2 * dy + EX[turn][3], 'Crypt'), tomb = put(2 * dx + 2 * EX[turn][2], 2 * dy + 2 * EX[turn][3], 'Crypt'); tomb.k = 'Tomb' + turn; join(hall, d); join(c1, d); join(c2, turn); [c1, c2].forEach(t => { t.arm = 1; });
     // a ring on the far side of the hall
     const side = pick(G, 'NESW'.split('').filter(q => q !== d && q !== back)), long = rnd(G) < .55 ? 2 : 1, ring = [hall]; let cur = hall, ok = true;
     const walkRing = [...Array(long).fill(back), side, ...Array(long).fill(d)];
@@ -51,22 +55,24 @@ function house(G) {
     // stretch the corridors a little, then hang the rooms
     const spots = () => { const o = []; for (const t of Object.values(T)) if (!t.n && !t.arm) for (const w of 'NESW') if (!T[id(t.c + EX[w][2], t.r + EX[w][3])]) o.push([t, w]); return o; };
     const spurs = []; for (let i = 0, n = 1 + Math.floor(rnd(G) * 2); i < n; i++) { const [t, w] = pick(G, spots()); const s = put(t.c + EX[w][2], t.r + EX[w][3]); join(t, w); spurs.push(s); }
-    for (const n of shuffle(G, NAMES)) {
+    for (const n of shuffle(G, [...NAMES, ...extra])) {
       const all = shuffle(G, spots().filter(([, w]) => !ROOMS[n].no.includes(EX[w][4]))); if (!all.length) { ok = false; break; }
       const need = all.find(([t]) => t.ex.length < 2) || all[0], [t, w] = need, m = put(t.c + EX[w][2], t.r + EX[w][3], n); join(t, w);
       if (rnd(G) < .4) for (const q of shuffle(G, 'NESW'.split(''))) { const o = T[id(m.c + EX[q][2], m.r + EX[q][3])]; if (o && !o.n && !o.arm && !m.ex.includes(q) && !ROOMS[n].no.includes(q)) { join(m, q); break; } }
     }
     if (!ok || Object.values(T).some(t => !t.n && t.ex.length < 2)) continue;
+    if (beside2 && !pairs(T).length) continue;
     const cs = Object.values(T).map(t => t.c), rs = Object.values(T).map(t => t.r), mc = Math.min(...cs), mr = Math.min(...rs), w = Math.max(...cs) - mc + 1, hh = Math.max(...rs) - mr + 1;
     if (w > 6 || hh > 6) continue;
     const out = {}; for (const t of Object.values(T)) { t.c -= mc; t.r -= mr; t.ex = shape(t.ex); out[id(t.c, t.r)] = t; }
-    G.T = out; G.size = [w, hh]; G.hall = id(hall.c, hall.r); G.known = [G.hall, id(c1.c, c1.r), id(c2.c, c2.r), id(cr.c, cr.r)]; return;
+    G.T = out; G.size = [w, hh]; G.hall = id(hall.c, hall.r); G.known = [G.hall, id(c1.c, c1.r), id(c2.c, c2.r), id(cr.c, cr.r), id(tomb.c, tomb.r)]; return;
   }
   throw new Error('No house');
 }
+const pairs = T => { const o = []; for (const a of Object.values(T)) if (NAMES.includes(a.n)) for (const [x, y] of [[1, 0], [0, 1]]) { const b = T[(a.c + x) + ',' + (a.r + y)]; if (b && NAMES.includes(b.n)) o.push([a.n, b.n]); } return o; };      // rooms side by side
 const find = (G, n) => Object.keys(G.T).find(i => G.T[i].n === n);
 const sq = (t, n) => [t.c * 3 + n % 3, t.r * 3 + Math.floor(n / 3)];
-const fill = t => (t.n ? ROOMS[t.n].f : []);
+const fill = t => (t.n ? kind(t).f : []);
 const raw = (G, p) => G.T[Math.floor(p[0] / 3) + ',' + Math.floor(p[1] / 3)];
 const tid = p => Math.floor(p[0] / 3) + ',' + Math.floor(p[1] / 3);
 // Which squares join which, worked out once for each set of open doors.
@@ -82,17 +88,18 @@ const tileAt = (G, p) => (G.known.includes(tid(p)) ? raw(G, p) : null);
 const slowOpen = (G, p) => { const t = tileAt(G, p); if (!t) return false; if (t.n) return true; const a = l3(p[0]), b = l3(p[1]); return (a === 1 && b === 1) || t.ex.split('').some(e => EX[e][0] === a && EX[e][1] === b); };
 const isOpen = (G, p) => board(G).open.has(k(p));
 const isFurn = (G, p) => board(G).furn.has(k(p));
-const slowJoined = (G, p, q) => { if (!slowOpen(G, p) || !slowOpen(G, q)) return false; const t = tileAt(G, p); if (t === tileAt(G, q)) return true;
+const slowJoined = (G, p, q) => { if (!slowOpen(G, p) || !slowOpen(G, q)) return false; const t = tileAt(G, p), u = tileAt(G, q); if (t === u || t.n && t.n === u.n) return true;
   return t.ex.split('').some(e => { const d = EX[e]; return d[2] === q[0] - p[0] && d[3] === q[1] - p[1] && l3(p[0]) === d[0] && l3(p[1]) === d[1]; }); };
 const joined = (G, p, q) => (board(G).touch[k(p)] || []).some(x => same(x, q));
 const roomOf = (G, p) => { const t = tileAt(G, p); return t && t.n ? t : null; };
 const inRoom = (G, p, n) => { const t = roomOf(G, p); return !!t && t.n === n; };
-const free = (G, n) => { const t = G.T[find(G, n)]; return [0, 1, 2, 3, 4, 5, 6, 7, 8].filter(i => !fill(t).includes(i)).map(i => sq(t, i)); };
+const free = (G, n) => Object.values(G.T).filter(t => t.n === n).flatMap(t => [0, 1, 2, 3, 4, 5, 6, 7, 8].filter(i => !fill(t).includes(i)).map(i => sq(t, i)));
 
 /* ---------- Distances and sight ---------- */
 function spread(from, near, ok, max = 999) { const dist = { [k(from)]: 0 }, prev = {}, q = [from]; for (let i = 0; i < q.length; i++) { const p = q[i], d = dist[k(p)]; if (d >= max) continue; for (const n of near[k(p)] || []) { const s = k(n); if (s in dist || (ok && !ok(n))) continue; dist[s] = d + 1; prev[s] = p; q.push(n); } } return { dist, prev }; }
 const walk = (G, from, max, ok) => spread(from, board(G).walk, ok, max);     // on foot
 const drift = (G, from, ok) => spread(from, board(G).any, ok);               // through walls
+const rotten = (G, p) => !!G.rot && G.rot.at.some(q => same(p, q));      // a wall the soul can't enter
 const route = (r, to) => { const o = []; let p = to; while (r.prev[k(p)]) { o.unshift(p); p = r.prev[k(p)]; } return o; };
 const tether = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
 const inWall = G => !isOpen(G, G.soul);
@@ -105,15 +112,13 @@ function sight(G, who) {
 }
 const spotted = G => G.hold.soul !== 'tune' && sight(G, 'soul').has(k(G.ghost));
 const mirrored = G => G.hold.body === 'mirror' && (walk(G, G.body, 3).dist[k(G.ghost)] ?? 9) <= 3;      // the body, in the mirror
-const bonesOr = G => (burning(G) ? 'the bones' : 'the body');
 const seesLive = (G, id) => sight(G, 'soul').has(k(sq(G.T[id], 4)));      // whether something's forming in there
 const hazy = (G, id) => G.hazed.includes(id) && !G.woken.includes(id);      // the body has seen the haze in that room. Only the body can.
-const burning = G => (G.last && G.last.id === 'burn' && G.last.s === 2 ? G.items.bones : null);
 const fireAt = (G, p) => !!G.fire && same(G.fire.at, p);
 const doors = G => { const o = []; for (const i of G.known) { const t = G.T[i]; for (const e of t.ex) { const d = EX[e], u = (t.c + d[2]) + ',' + (t.r + d[3]); if (!G.known.includes(u)) o.push({ side: { N: 'north', E: 'east', S: 'south', W: 'west' }[e], at: [t.c * 3 + d[0], t.r * 3 + d[1]], x: t.c * 300 + 150 + d[2] * 150, y: t.r * 300 + 150 + d[3] * 150, to: u }); } } return o; };
 // furniture and corridor ornaments touching a square, corners included, in the same tile
 const touching = (G, p) => { const t = tileAt(G, p); if (!t) return []; return (t.n ? fill(t) : DECO[t.ex]).map(n => sq(t, n)).filter(q => Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])) <= 1); };
-const beside = (G, who, room, thing) => { const p = G[who], t = roomOf(G, p); return !!t && t.n === room && ROOMS[room].things[thing].some(n => { const q = sq(t, n); return Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])) <= 1; }); };
+const beside = (G, who, room, thing) => { const p = G[who], t = roomOf(G, p); return !!t && t.n === room && (kind(t).things[thing] || []).some(n => { const q = sq(t, n); return Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])) <= 1; }); };
 const roomAtDoor = (G, p) => { for (const v of DIR) { const n = [p[0] + v[0], p[1] + v[1]], t = roomOf(G, n); if (t && t !== tileAt(G, p) && joined(G, p, n)) return t; }
   const t = roomOf(G, p); return t && t.ex.split('').some(e => EX[e][0] === l3(p[0]) && EX[e][1] === l3(p[1])) ? t : null; };
 
@@ -122,7 +127,8 @@ const roomAtDoor = (G, p) => { for (const v of DIR) { const n = [p[0] + v[0], p[
 const ITEMS = {
   mirror: { name: 'the mirror', realm: 'body', how: 'Your hands are full: no matches. But you can see the ghost in it, within 3 steps.' },
   letters: { name: 'the letters', realm: 'body', how: 'They’re hard to look away from: you only see 3 steps.' },
-  bones: { name: 'the bones', realm: 'body', how: `The tether shrinks to ${BONES}. Put them down and the ghost starts its next turn on them.` },
+  bones: { name: 'the bones', realm: 'body', how: `The tether shrinks to ${BONES}.` },
+  flame: { name: 'the eternal flame', realm: 'body', how: 'Your hands are full: no matches.' },
   tune: { name: 'the lost tune', realm: 'soul', how: 'It fills your head: you can’t see the ghost.' },
   shadow: { name: 'the child’s shadow', realm: 'soul', self: 1 },
 };
@@ -135,6 +141,11 @@ const notIn = (G, ...r) => pick(G, NAMES.filter(n => !r.includes(n)));
 /* ---------- Rituals ---------- */
 // s: which step it's on. lines: what the card says. uses: buttons it adds. at each check() it can move on by itself.
 const B = 'body', O = 'soul';
+const whole = G => Object.assign({}, G, { known: Object.keys(G.T) });
+// n corridor squares (the middle of a tile), 6 steps or more apart if there's room, and not where another ritual has put something
+function spots(G, n) { const w = whole(G), used = G.rituals.flatMap(r => (r.d && Array.isArray(r.d.at) ? r.d.at : [])), all = shuffle(G, Object.values(G.T).filter(t => !t.n && !t.arm)).map(t => sq(t, 4)), left = all.filter(p => !used.some(q => same(p, q))), c = left.length < n ? all : left, D = c.map(p => walk(w, p).dist); let best = null, gap = -1; const go = (i, a, m) => { if (a.length === n) { if (m > gap) { gap = m; best = a; } return; } for (let j = i; j < c.length && gap < 6; j++) go(j + 1, [...a, j], Math.min(m, ...a.map(q => D[q][k(c[j])]))); }; go(0, [], 99); return best.map(i => c[i]); }
+const starry = G => G.rituals.find(r => r.id === 'penta' && !r.done && r.d.lit.length === 5);      // all five candles lit, waiting for the ghost
+const middle = G => sq(G.T[find(G, 'Ritual room')], 4);
 const RITUALS = {
   mirror: { name: 'The mirror', icons: ['mirror', 'reflect'], set(G, r) { r.d = { from: notIn(G, 'Chapel') }; place(G, 'mirror', r.d.from); },
     lines: r => [[B, `Carry the mirror from the ${low(r.d.from)} to the chapel. You can’t use matches while you hold it.`], [O, 'Step into the mirror, for 1 ectoplasm.']],
@@ -172,38 +183,70 @@ const RITUALS = {
   whispers: { name: 'Whispers in the walls', icons: ['whisper'], end: 1, set(G, r) { const t = shuffle(G, Object.values(G.T).filter(t => !t.n && !t.arm)).slice(0, 3); r.d = { at: t.map(t => sq(t, pick(G, [0, 2, 6, 8]))), n: 0, seen: [], line: Math.floor(rnd(G) * WHISPERS.length) }; r.d.of = r.d.at.length; },
     lines: r => [[B, 'Look for whispers in the corridor walls. Only you can see them, so point them out.', false], [O, `Drift into the wall at each one. ${r.d.n} of ${r.d.of} so far.`, false]], uses: () => [], count: r => `${r.d.n}/${r.d.of}`, after: r => ` “${WHISPERS[r.d.line].join(' ')}”`,
     check(G, r) { const n = r.d.at.length; r.d.at = r.d.at.filter(p => !same(p, G.soul)); if (r.d.at.length < n) { G.say.soul = `You catch a whisper: “…${WHISPERS[r.d.line][r.d.n]}…”`; r.d.n++; } if (!r.d.at.length) r.s = 1; } },
+  halls: { name: 'Light the halls', icons: ['torch'], end: 1, set(G, r) { r.d = { at: spots(G, 3), lit: [false, false, false] }; },
+    lines: r => [[B, `Light the 3 torches in the corridors, for 1 match each. All 3 must burn at once: ${r.d.lit.filter(Boolean).length} so far.`, false], ['ghost', 'It puts out any torch it passes.', false]], count: r => `${r.d.lit.filter(Boolean).length}/3 lit`,
+    uses: (G, r, who) => { const i = r.d.at.findIndex(p => same(p, G.body)); return who === B && i >= 0 && !r.d.lit[i] ? [{ k: 'torch', label: 'Light the torch', matches: 1 }] : []; },
+    use(G, r) { r.d.lit[r.d.at.findIndex(p => same(p, G.body))] = true; if (r.d.lit.every(Boolean)) r.s = 1; },
+    check(G, r, when) { const i = r.d.at.findIndex(p => same(p, G.ghost)); if (when === 'gstep' && i >= 0 && r.d.lit[i]) { r.d.lit[i] = false; G.news += ' A torch went out.'; } } },
+  bells: { name: 'Two bells', icons: ['bell'], set(G, r) { const [a, b] = shuffle(G, pick(G, pairs(G.T))), spot = n => { const t = G.T[find(G, n)], out = t.ex.split('').map(e => k(sq(t, EX[e][0] + 3 * EX[e][1]))); return free(G, n).filter(p => !out.includes(k(p)) && !same(p, sq(t, 4))); }, [p, q] = pick(G, spot(a).flatMap(p => spot(b).map(q => [p, q])).filter(([p, q]) => tether(p, q) <= TETHER)); r.d = { a, b, at: { [a]: p, [b]: q }, rung: null }; },
+    lines: r => [['both', `On the same turn, ring both bells: body in the ${low(r.d.a)}, soul in the ${low(r.d.b)}. The sound calls the ghost to the body’s bell.`], ['both', `Then swap and do it again: body in the ${low(r.d.b)}, soul in the ${low(r.d.a)}.`]],
+    uses: (G, r, who) => { const n = (r.s === 0) === (who === B) ? r.d.a : r.d.b; return r.s < 2 && same(G[who], r.d.at[n]) ? [{ k: 'ring', label: 'Ring the bell', why: r.d.rung === who ? 'Now the other one' : '' }] : []; },
+    use(G, r, who) { if (!r.d.rung) { r.d.rung = who; G.say = { [who]: `You ring your bell. The ${other(who)} must ring the other one this turn.`, [other(who)]: `The ${who} rang a bell. Ring yours before the turn ends.` }; return; }
+      const at = r.d.at[r.s === 0 ? r.d.a : r.d.b]; r.d.rung = null; r.s++; if (r.s < 2) G.lure = { kind: 'bell', on: at, at, turns: LURE }; const m = r.s < 2 ? 'Both bells ring, and the ghost heard. Now swap rooms and ring them again.' : ''; if (m) G.say = { body: m, soul: m }; G.pealed = at; },
+    check(G, r, when) { if (when === 'ghost') r.d.rung = null; } },
+  procession: { name: 'The procession', icons: ['portrait'], set(G, r) { const at = spots(G, 2), w = whole(G), far = NAMES.filter(n => at.every(p => walk(w, p).dist[k(sq(G.T[find(G, n)], 4))] >= 4)); r.d = { at, passed: [false, false], room: pick(G, far.length ? far : NAMES) }; },
+    lines: r => [['ghost', `Lead it past both portraits in the corridors, in either order: ${r.d.passed.filter(Boolean).length} of 2 so far.`], ['ghost', `Then lead it into the ${low(r.d.room)}.`]], uses: () => [],
+    check(G, r) { const i = r.d.at.findIndex(p => same(p, G.ghost)); if (r.s === 0 && i >= 0 && !r.d.passed[i]) { r.d.passed[i] = true; G.news += ` It ${r.d.passed.every(Boolean) ? 'has now passed both portraits' : 'passed a portrait'}.`; if (r.d.passed.every(Boolean)) r.s = 1; } if (r.s === 1 && inRoom(G, G.ghost, r.d.room)) r.s = 2; } },
+  // the special ones: each brings something that isn't in other houses
+  penta: { name: 'The pentagram', icons: ['penta'], room: 'Ritual room', set(G, r) { r.d = { lit: [] }; }, count: r => (r.s < 1 ? `${r.d.lit.length}/5 lit` : ''),
+    lines: r => [[B, `Find the ritual room, and light a candle on each point of the pentagram: ${r.d.lit.length} of 5. 1 match each, standing on the point.`], ['ghost', `Lure it onto the middle. It’ll be stuck there for ${BIND} of its turns.`]],
+    uses: (G, r, who) => { const t = roomOf(G, G.body), n = l3(G.body[0]) + 3 * l3(G.body[1]); return who === B && t && t.n === 'Ritual room' && CORNERS.includes(n) && !r.d.lit.includes(n) ? [{ k: 'point', label: 'Light a candle here', matches: 1 }] : []; },
+    use(G, r) { r.d.lit.push(l3(G.body[0]) + 3 * l3(G.body[1])); if (r.d.lit.length === 5) r.s = 1; },
+    check(G, r) { if (r.s === 1 && same(G.ghost, middle(G))) { r.s = 2; G.bound = BIND; } } },
+  rot: { name: 'The rot', icons: ['rot'], set(G, r) { r.d = { met: false }; plant(G); },
+    lines: r => [[B, 'The soul can’t enter rotten walls. Find the heart of the rot, in a corridor wall, and burn it for 2 matches. Only you can see the heart, and where the rot spreads next.'], [B, 'The heart moves. Find it and burn it again.']],
+    uses: (G, r, who) => (who === B && G.rot && r.d.met && tileAt(G, G.rot.heart) === tileAt(G, G.body) && near(G.body, G.rot.heart) ? [{ k: 'heart', label: 'Burn the heart', matches: 2 }] : []),
+    use(G, r) { const old = G.rot.heart; r.s++; G.rot = null; r.d.met = false; if (r.s < 2) { plant(G, old); G.say = { body: 'The heart shrivels, and the rot dies back. But it’s beating somewhere else now. Find it.', soul: 'The rot died back here, but it’s growing somewhere else.' }; } } },
 };
 const LAST = {
   trap: { name: 'Trap it in the crypt', icons: ['coffin'],
-    lines: () => [['ghost', 'Lure it into the crypt. The soul can step into the coffin and rattle it.'], ['both', 'Be on the same square in the crypt, with the ghost in there too. Then the body exorcises it, for 3 matches.']],
-    uses: (G, r, who) => (who === B && inRoom(G, G.body, 'Crypt') ? [{ k: 'end', label: 'Exorcise it for good', matches: 3, why: same(G.body, G.soul) ? '' : 'Be on the same square first' }] : []),
-    use(G, r) { if (inRoom(G, G.ghost, 'Crypt')) r.s = 2; else G.say = { body: 'Nothing happens. The ghost wasn’t in here.', soul: 'Wasted. The ghost wasn’t in the crypt.' }; },
+    lines: () => [['ghost', 'Lure it into the crypt. The soul can rattle what’s in there, and the further in the better.'], ['both', 'Be on the same square at the crypt’s door, with the ghost still inside. Then the body exorcises it, for 3 matches.']],
+    uses: (G, r, who) => { const t = who === B && roomAtDoor(G, G.body); return t && t.n === 'Crypt' ? [{ k: 'end', label: 'Exorcise it for good', matches: 3, why: same(G.body, G.soul) ? '' : 'Be on the same square first' }] : []; },
+    use(G, r) { if (inRoom(G, G.ghost, 'Crypt')) r.s = 2; else G.say = { body: 'Nothing happens. The ghost wasn’t in there.', soul: 'Wasted. The ghost wasn’t in the crypt.' }; },
     check(G, r) { if (r.s < 2) r.s = inRoom(G, G.ghost, 'Crypt') ? 1 : 0; } },
-  // the ghost makes for the bones while they burn, and if it gets into the crypt they go out
-  burn: { name: 'Burn the bones', icons: ['bones'], set(G, r) { r.d = { from: notIn(G, ''), left: 0 }; place(G, 'bones', r.d.from); }, count: r => (r.s === 2 ? `burning, ${r.d.left} to go` : ''),
-    lines: r => [[B, `Carry the bones from the ${low(r.d.from)} to the crypt. The tether is only ${BONES} while you hold them.`], [B, 'Set light to them in there, for 2 matches. The flash throws the ghost to the far end of the house.'], ['ghost', `Keep it out of the crypt while they burn, for ${BURN} of its turns. It goes for the bones, not you. If it gets in, the flames go out and you must light them again.` + (r.s === 2 ? ` ${r.d.left} to go.` : '')], ['both', 'When they’ve burned, be on the same square in the crypt.']],
-    uses: (G, r, who) => (r.s < 2 && who === B && inRoom(G, G.body, 'Crypt') && (G.hold.body === 'bones' || G.items.bones && near(G.body, G.items.bones)) ? [{ k: 'light', label: G.hold.body ? 'Lay down the bones and light them' : 'Light the bones', matches: 2 }] : []),
-    use(G, r) { if (G.hold.body === 'bones') { G.hold.body = null; G.items.bones = [...G.body]; } if (G.summon && G.summon.why === 'bones') G.summon = null; r.s = 2; r.d.left = BURN; G.flung = 1; },
-    check(G, r, when) { if (r.s < 2) r.s = lies(G, 'bones', 'Crypt') ? 1 : 0;
-      if (r.s === 2 && inRoom(G, G.ghost, 'Crypt')) { r.s = 1; r.d.left = 0; G.snuffed = 1; } else if (r.s === 2 && when === 'ghost' && --r.d.left <= 0) { r.s = 3; delete G.items.bones; G.say = { body: 'The bones are ash. Meet in the crypt, on one square!', soul: 'The bones are ash. Meet in the crypt, on one square!' }; }
-      if (r.s === 3 && inRoom(G, G.body, 'Crypt') && same(G.body, G.soul)) r.s = 4; } },
+  trips: { name: 'Two trips to the crypt', icons: ['bones', 'flame'], set(G, r) { const w = walk(whole(G), sq(G.T[find(G, 'Crypt')], doorOf(G.T[find(G, 'Crypt')]))).dist, by = NAMES.slice().sort((a, b) => w[k(sq(G.T[find(G, a)], 4))] - w[k(sq(G.T[find(G, b)], 4))]), flame = pick(G, by.slice(0, 3)); r.d = { flame, bones: pick(G, NAMES.filter(n => n !== flame)), laid: [] }; place(G, 'flame', r.d.flame); place(G, 'bones', r.d.bones); },
+    count: r => `${r.d.laid.length}/2 brought`,
+    lines: r => [[B, `Bring the bones from the ${low(r.d.bones)} and lay them on the coffin, deep in the crypt. The tether is only ${BONES} while you hold them.`, r.d.laid.includes('bones')], [B, `Bring the eternal flame from the ${low(r.d.flame)} and set it on the coffin. You can’t use matches while you hold it.`, r.d.laid.includes('flame')], ['both', 'Then be on the same square in the crypt.', false]],
+    uses: (G, r, who) => (who === B && (G.hold.body === 'bones' || G.hold.body === 'flame') && beside(G, B, 'Crypt', 'coffin') ? [{ k: 'lay', label: `Lay ${ITEMS[G.hold.body].name} on the coffin` }] : []),
+    use(G, r) { const id = G.hold.body; r.d.laid.push(id); G.hold.body = null; const m = r.d.laid.length < 2 ? `${id === 'bones' ? 'The bones are' : 'The flame is'} in place. Now get back out, and fetch the ${id === 'bones' ? 'flame' : 'bones'}.` : 'The bones are burning. Be on the same square in the crypt!'; G.say = { body: m, soul: m }; },
+    check(G, r) { r.s = r.d.laid.length; if (r.s === 2 && same(G.body, G.soul) && inRoom(G, G.body, 'Crypt')) r.s = 3; } },
 };
 const BOOKS = [['The Quiet House', 'The Quiet Hour', 'The Quiet Horse'], ['Dust to Dust', 'Dust to Dusk', 'Dusk to Dust'], ['The Second Key', 'A Second Key', 'The Second Kiss'], ['Under the Stairs', 'Under the Stars', 'Under the Stares'], ['What the Bell Said', 'What the Bell Saw', 'When the Bell Said'], ['Mrs Vane’s Hands', 'Mr Vane’s Hands', 'Mrs Vane’s Hounds']];
 const WHISPERS = [['I only wanted', 'someone to sit', 'at my table'], ['they shut the door', 'and forgot', 'I was still inside'], ['count the stairs', 'there is one more', 'at night'], ['I hear you breathing', 'both of you', 'only one is warm'], ['tell my mother', 'I found the key', 'too late']];
+// Which rituals are alike. A game has one special ritual, one each from two of the other kinds, and a last one.
+const KINDS = { special: ['penta', 'rot'], gather: ['lights', 'whispers', 'halls'], errand: ['mirror', 'song', 'letters', 'shadow', 'stars', 'book'], both: ['seance', 'dinner', 'bells', 'procession'] }, KIND = { special: 'Special', gather: 'Find three', errand: 'Find and use', both: 'Together' };
+const kindOf = id => Object.keys(KINDS).find(q => KINDS[q].includes(id));
+const deal = G => [pick(G, KINDS.special), ...shuffle(G, ['gather', 'errand', 'both']).slice(0, 2).map(q => pick(G, KINDS[q]))];
 const near = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) <= 1;
 const glow = (G, room, thing) => { G.glow.push(sq(G.T[find(G, room)], ROOMS[room].things[thing][0])); };
 const defOf = r => RITUALS[r.id] || LAST[r.id];
 const goal = r => defOf(r).end || defOf(r).lines(r).length;
 const live = G => (G.last ? [G.last] : G.rituals.filter(r => !r.done));
 function curse(G, n) { const here = [G.body, G.soul].map(p => (roomOf(G, p) || {}).n), a = shuffle(G, NAMES.filter(x => !here.includes(x) && !G.cursed.includes(find(G, x)))).slice(0, n).map(x => find(G, x)); G.cursed.push(...a); for (const i of a) if (rnd(G) < .5) G.live.push(i); G.hazed = G.hazed.filter(q => !a.includes(q)); }
+// The rot: a patch of wall squares the soul can't enter. It grows from its heart by a few squares a turn, and dies back behind once it's big enough.
+const closed = (G, p) => { const t = raw(G, p); return !!t && !t.n && !slowOpen(whole(G), p); };
+const doorOf = t => EX[t.ex[0]][0] + 3 * EX[t.ex[0]][1];
+function ooze(G, n) { const R = G.rot, has = p => R.at.some(q => same(p, q)) || R.next.some(q => same(p, q)); for (let i = 0; i < n; i++) { const o = []; for (const p of [...R.at, ...R.next]) for (const v of DIR) { const q = [p[0] + v[0], p[1] + v[1]]; if (closed(G, q) && !has(q)) o.push(q); } if (!o.length) for (const t of Object.values(G.T)) if (!t.n) for (let m = 0; m < 9; m++) { const q = sq(t, m); if (closed(G, q) && !has(q) && tether(q, R.heart) <= 5) o.push(q); } if (!o.length) return; R.next.push(pick(G, o)); } }
+function plant(G, old) { const w = whole(G), c = Object.values(G.T).filter(t => !t.n && !t.arm && t !== raw(G, sq(G.T[G.hall], 4))), d = old && walk(w, sq(raw(G, old), 4)).dist, far = old ? c.slice().sort((a, b) => d[k(sq(b, 4))] - d[k(sq(a, 4))]).slice(0, 2) : c, t = pick(G, far);
+  G.rot = { heart: pick(G, DECO[t.ex].map(n => sq(t, n))), at: [], next: [] }; G.rot.at = [G.rot.heart]; ooze(G, 7); G.rot.at.push(...G.rot.next); G.rot.next = []; if (rotten(G, G.soul)) G.rot.at = G.rot.at.filter(p => !same(p, G.soul)); ooze(G, 3); }
 const child = G => G.rituals.find(r => r.id === 'shadow' && !r.done);
 
 /* ---------- Starting ---------- */
 function start(o = {}) {
-  const G = { v: 7, gid: o.gid || '', level: LEVELS[o.level] ? o.level : 'normal', rs: 0, h: '', turn: 1, actions: ACTIONS, matches: HOLD, blobs: 3, hold: { body: null, soul: null }, items: {}, glow: [], cursed: [], live: [], woken: [], summon: null, lure: null, fire: null, scorch: {}, marks: { body: null, soul: null }, skimmed: false, inside: null, hazed: [], seen: null, met: [], hit: null, over: null, last: null, caught: 0, say: {} };
+  const G = { v: 8, gid: o.gid || '', level: LEVELS[o.level] ? o.level : 'normal', rs: 0, h: '', turn: 1, actions: ACTIONS, matches: HOLD, blobs: 3, hold: { body: null, soul: null }, items: {}, glow: [], cursed: [], live: [], woken: [], summon: null, bound: 0, rot: null, news: '', lure: null, fire: null, scorch: {}, marks: { body: null, soul: null }, skimmed: false, inside: null, hazed: [], seen: null, met: [], hit: null, over: null, last: null, caught: 0, say: {} };
   G.rs = (o.seed ?? Math.floor(Math.random() * 2 ** 31)) | 0; G.h = String(G.rs);
-  G.nerve = G.max = LEVELS[G.level].nerve; house(G); const h = G.T[G.hall]; G.body = sq(h, 4); G.soul = sq(h, 4); G.ghost = pick(G, free(G, 'Crypt'));
-  const ids = o.rituals || shuffle(G, Object.keys(RITUALS)).slice(0, 3); G.rituals = ids.map(id => ({ id, s: 0, d: null, done: false })); G.lastId = o.last || pick(G, Object.keys(LAST));
+  G.nerve = G.max = LEVELS[G.level].nerve; const ids = o.rituals || deal(G); if (o.rituals) G.h += '.' + ids; house(G, ids.map(i => RITUALS[i].room).filter(Boolean), ids.includes('bells')); const h = G.T[G.hall]; G.body = sq(h, 4); G.soul = sq(h, 4); G.ghost = pick(G, free(G, 'Crypt'));
+  G.rituals = ids.map(id => ({ id, s: 0, d: null, done: false })); G.lastId = o.last || pick(G, Object.keys(LAST));
   G.rituals.forEach(r => RITUALS[r.id].set && RITUALS[r.id].set(G, r)); curse(G, 3);
   G.say = { body: 'You’re in the hall. Tap where you want to walk, or tap a thing to see what it does. Only you can see which rooms are haunted.', soul: 'You’re in the hall. You can drift through walls, and only you can see the ghost.' }; look(G); return G;
 }
@@ -215,8 +258,9 @@ function plan(G, who, to) {
   const near6 = p => tether(p, G[pal]) <= max, clear = p => !(see && same(p, G.ghost)) && !(who === B && fireAt(G, p));
   const has = r => k(end) in r.dist;
   if (same(end, me)) return { none: true };
+  if (who === O && rotten(G, end)) return { no: 'That wall is rotten. The soul can’t go in.' };
   const tryAll = go => { let r = go(p => near6(p) && clear(p)); if (has(r)) return { r }; r = go(clear); if (has(r)) return { r, taut: true }; r = go(() => true); return has(r) ? { r, risky: true } : null; };
-  const foot = ok => walk(G, me, 999, ok), air = ok => drift(G, me, ok);
+  const foot = ok => walk(G, me, 999, ok), air = ok => drift(G, me, p => ok(p) && !rotten(G, p));
   let x = who === B ? tryAll(foot) : lead && !inWall(G) ? tryAll(foot) : null; if (who === O && (!x || x.taut || x.risky)) x = tryAll(air);      // with the child behind you, go by the floor if you can
   if (!x) return { no: 'You can’t get there from here.' };
   const path = route(x.r, end), n = path.length, cost = n, t = tether(end, G[pal]), bits = []; let bad = false;
@@ -239,9 +283,9 @@ function options(G, who) {
   const h = held(G, who);
   for (const [i, r] of (G.last ? [[-1, G.last]] : G.rituals.map((r, i) => [i, r]).filter(([, r]) => !r.done))) for (const u of defOf(r).uses(G, r, who)) add('use', u.label, Object.assign({ hot: 1, r: i }, u));
   for (const d of doors(G).filter((d, i, a) => same(d.at, me))) add('open', doors(G).filter(q => same(q.at, me)).length > 1 ? `Open the ${d.side} door` : 'Open the door', { hot: 1, id: d.to });
-  const full = who === B && h && h.id === 'mirror' ? 'Your hands are full' : ''; if (full) for (const u of o) if (u.matches && !u.why) u.why = full;
+  const full = who === B && h && (h.id === 'mirror' || h.id === 'flame') ? 'Your hands are full' : ''; if (full) for (const u of o) if (u.matches && !u.why) u.why = full;
   if (h) add('drop', `Put down ${h.name}`, { hot: 1, why: who === O && inWall(G) ? 'Not inside a wall' : '' });
-  else for (const id in G.items) if (!ITEMS[id].self && !(id === 'bones' && burning(G)) && ITEMS[id].realm === who && same(G.items[id], me)) add('pick', `Pick up ${ITEMS[id].name}`, { hot: 1, id, drag: id === 'bones' ? haul(G) : null, how: ITEMS[id].how });
+  else for (const id in G.items) if (!ITEMS[id].self && ITEMS[id].realm === who && same(G.items[id], me)) add('pick', `Pick up ${ITEMS[id].name}`, { hot: 1, id, drag: id === 'bones' ? haul(G) : null, how: ITEMS[id].how });
   if (who === B) {
     if (beside(G, B, 'Kitchen', 'stove')) add('stove', 'Take a match', { hot: 1, why: G.matches >= HOLD ? `You have all ${HOLD}` : '' });
     add('throw', 'Light a fire', { matches: 2, why: full || (G.fire ? 'One fire at a time' : '') }); const t = roomAtDoor(G, me); add('exorcise', 'Exorcise', { matches: 3, why: full || (!t ? 'Stand at a room’s door' : t.n === 'Crypt' ? 'The crypt is its home' : ''), room: t && t.n });
@@ -262,11 +306,11 @@ const floorBy = (G, q) => { const w = walk(G, G.ghost).dist, t = tileAt(G, q), a
 const haul = G => { if (tether(G.body, G.soul) <= BONES) return null; const p = route(drift(G, G.soul), G.body), i = p.findIndex(q => tether(q, G.body) <= BONES && !isFurn(G, q) && !same(q, G.ghost)); return i < 0 ? [[...G.body]] : p.slice(0, i + 1); };
 // Who the ghost goes for on a roll: the body, or the soul if only the soul is in reach. A noise wins if it's closer than that.
 // Fire is in its way. If there's no way round, it waits as close as it can get.
-function target(G, roll) { const from = G.summon ? G.summon.at : G.ghost, w = walk(G, from, 999, p => !fireAt(G, p)), D = p => w.dist[k(p)] ?? 99, bones = burning(G), soul = !bones && roll != null && D(G.soul) <= roll && D(G.body) > roll, to = bones || (soul ? G.soul : G.body), one = (why, to) => ({ why, to, d: D(to), w, path: route(w, to) });
-  if (G.lure && D(G.lure.at) < D(to)) return one('lure', G.lure.at); if (D(to) < 99) return one(bones ? 'bones' : soul ? O : B, to);
+function target(G, roll) { const from = G.summon ? G.summon.at : G.ghost, w = walk(G, from, 999, p => !fireAt(G, p)), D = p => w.dist[k(p)] ?? 99, soul = roll != null && D(G.soul) <= roll && D(G.body) > roll, to = soul ? G.soul : G.body, one = (why, to) => ({ why, to, d: D(to), w, path: route(w, to) });
+  if (G.lure && D(G.lure.at) < D(to)) return one('lure', G.lure.at); if (D(to) < 99) return one(soul ? O : B, to);
   const a = route(walk(G, from), to), i = a.findIndex(p => fireAt(G, p)); return { why: 'fire', to, d: 99, w, path: a.slice(0, Math.max(0, i)) }; }
 // Noise or prey? Which one the ghost would go for from here, over every face of its die. at: where a noise would be, if there isn't one yet.
-// d and pd: steps to the noise and to the body (or the burning bones). reach: the lowest roll that would make it go for the soul instead, or 0.
+// d and pd: steps to the noise and to the body. reach: the lowest roll that would make it go for the soul instead, or 0.
 function choice(G, at) {
   const g = Object.assign({}, G, at ? { lure: { at, turns: LURE } } : {}); if (!g.lure) return null; const t = target(g), q = target(Object.assign({}, g, { lure: null })), die = LEVELS[G.level].die, got = die.filter(n => target(g, n).why === O);
   return { at: g.lure.at, why: t.why, d: t.w.dist[k(g.lure.at)] ?? 99, pd: q.why === 'fire' ? 99 : q.d, prey: q.to, path: t.path, from: G.summon ? G.summon.at : G.ghost, reach: got.length ? Math.min(...got) : 0 };
@@ -278,6 +322,7 @@ const NO = m => { const e = new Error(m); e.rule = true; throw e; };
 function look(G) { const s = sight(G, O), b = sight(G, B); if (spotted(G)) G.seen = [...G.ghost]; else if (G.seen && G.hold.soul !== 'tune' && s.has(k(G.seen))) G.seen = null;
   for (const id in G.items) if ((ITEMS[id].realm === O ? s : b).has(k(G.items[id])) && !G.met.includes(id)) G.met.push(id);
   for (const id of G.cursed) if (!G.hazed.includes(id) && [0, 1, 2, 3, 4, 5, 6, 7, 8].some(n => b.has(k(sq(G.T[id], n))))) G.hazed.push(id);
+  for (const r of G.rituals) if (r.id === 'rot' && !r.done && G.rot && tileAt(G, G.rot.heart) && [-1, 0, 1].some(x => [-1, 0, 1].some(y => b.has(k([G.rot.heart[0] + x, G.rot.heart[1] + y]))))) r.d.met = true;
   for (const r of G.rituals) if (r.id === 'whispers' && !r.done) for (const p of r.d.at) if (!r.d.seen.some(q => same(p, q)) && tileAt(G, p) && [-1, 0, 1].some(x => [-1, 0, 1].some(y => b.has(k([p[0] + x, p[1] + y]))))) r.d.seen.push(p); }
 function run(G0, cmd) {
   const G = copy(G0), frames = []; G.hit = null;
@@ -285,30 +330,32 @@ function run(G0, cmd) {
   const pay = n => { if (G.actions < n) NO('Not enough actions left.'); G.actions -= n; };
   const spend = o => { if (G.matches < (o.matches || 0)) NO('Not enough matches.'); if (G.blobs < (o.blobs || 0)) NO('Not enough ectoplasm.'); G.matches -= o.matches || 0; G.blobs -= o.blobs || 0; };
   // home to the crypt. After a catch in there, it goes to the furthest room instead, so it isn't on top of you again at once.
-  const den = hit => { const a = walk(G, G.body).dist, b = walk(G, G.soul).dist, d = p => Math.min(a[k(p)] ?? 99, b[k(p)] ?? 99), away = burning(G) || hit && (inRoom(G, G.body, 'Crypt') || inRoom(G, G.soul, 'Crypt')); let c = free(G, 'Crypt'), name = 'crypt';
+  const den = hit => { const a = walk(G, G.body).dist, b = walk(G, G.soul).dist, d = p => Math.min(a[k(p)] ?? 99, b[k(p)] ?? 99), away = hit && (inRoom(G, G.body, 'Crypt') || inRoom(G, G.soul, 'Crypt')); let c = free(G, 'Crypt'), name = 'crypt';
     if (away) { const t = G.known.map(i => G.T[i]).filter(t => t.n && t.n !== 'Crypt').sort((x, y) => d(sq(y, 4)) - d(sq(x, 4)))[0]; if (t) { c = free(G, t.n); name = low(t.n); } }
-    G.ghost = c.sort((x, y) => d(y) - d(x))[0]; G.seen = null; if (G.summon && G.summon.why === 'curse') settleCurses(); G.summon = null; return name; };
+    G.ghost = c.sort((x, y) => d(y) - d(x))[0]; G.seen = null; G.bound = 0; if (G.summon) settleCurses(); G.summon = null; return name; };
   const settleCurses = () => { G.cursed = G.cursed.filter(i => !G.woken.includes(i)); G.live = G.live.filter(i => !G.woken.includes(i)); G.hazed = G.hazed.filter(i => !G.woken.includes(i)); G.woken = []; };
   const caught = who => { G.nerve--; G.caught++; G.hit = who; G.end = (roomOf(G, G[who]) || {}).n || ''; f('caught', { who }); const at = den(true); G.lure = null; const m = `The ghost caught the ${who}! You lose 1 nerve, and it goes back to the ${at}.`; G.say = { body: m, soul: m }; if (G.nerve <= 0) { G.over = 'lost'; G.end = { who, room: G.end }; } else delete G.end; f('den'); };
-  const check = when => { if (G.over) return; for (const r of live(G)) { const d = defOf(r), was = r.s; if (d.check) d.check(G, r, when); if (G.snuffed) { delete G.snuffed; G.say = { body: 'The flames went out! The ghost got into the crypt. Light the bones again.', soul: 'The ghost got into the crypt and put the flames out. The body has to light the bones again.' }; f('snuff', { at: G.items.bones }); }
+  const check = when => { if (G.over) return; for (const r of live(G)) { const d = defOf(r), was = r.s; if (d.check) d.check(G, r, when);
       if (r.s >= goal(r)) { r.done = true; if (r === G.last) { G.over = 'won'; f('won'); return; }
       curse(G, 2); const m = `${d.name}: done!${d.after ? d.after(r) : ''} Two more rooms are haunted.`; G.say = { body: m, soul: m }; f('ritual', { id: r.id }); } else if (r.s > was) f('progress', { id: r.id }); }
     if (!G.last && G.rituals.every(r => r.done)) { G.last = { id: G.lastId, s: 0, d: null, done: false }; if (LAST[G.lastId].set) LAST[G.lastId].set(G, G.last); const m = `All three are done. The last ritual: ${low(LAST[G.lastId].name)}.`; G.say = { body: m, soul: m }; f('last'); check(when); } };
   // doom: this move ends in a catch, so both players get to watch it come. grand: the last roll of the last ritual.
   const ghostMove = extra => {
-    let came = '';
-    if (G.summon && !extra) { const s = G.summon, on = same(s.at, G.body) ? B : same(s.at, G.soul) ? O : null; G.ghost = [...s.at]; G.summon = null; settleCurses(); const where = s.why === 'bones' ? 'on the bones' : `in the ${low(s.room)}`;
-      G.say = { body: on ? 'It’s here!' : 'The ghost is on the move.', soul: spotted(G) ? `The ghost appears ${where}!` : `The ghost has gone to appear ${where}.` }; f('arrive', { at: s.at, doom: !!on, prey: on, saw: spotted(G) }); came = s.why === 'bones' ? 'It appeared on the bones' : `It appeared in the ${low(s.room)}`; check('gstep'); if (G.over) return; if (on) { caught(on); check('ghost'); return; } }
+    let came = ''; G.news = '';
+    if (G.bound > 0) { G.bound--; G.summon = null; settleCurses(); const m = `The pentagram holds the ghost.${G.bound ? ` ${plural(G.bound, 'more turn')}.` : ' It’s free next turn.'}`; G.say = { body: m, soul: m }; f('bound', { at: G.ghost, left: G.bound }); check('ghost'); return; }
+    if (G.summon && !extra) { const s = G.summon, on = same(s.at, G.body) ? B : same(s.at, G.soul) ? O : null; G.ghost = [...s.at]; G.summon = null; settleCurses(); const where = `in the ${low(s.room)}`;
+      G.say = { body: on ? 'It’s here!' : 'The ghost is on the move.', soul: spotted(G) ? `The ghost appears ${where}!` : `The ghost has gone to appear ${where}.` }; f('arrive', { at: s.at, doom: !!on, prey: on, saw: spotted(G) }); came = `It appeared in the ${low(s.room)}`; check('gstep'); if (G.over) return; if (on) { caught(on); check('ghost'); return; } }
     else if (!extra) settleCurses();
-    const n = pick(G, LEVELS[G.level].die), roll = n; const t = target(Object.assign({}, G, { summon: null }), roll), saw = spotted(G), path = t.path.slice(0, roll), end = path.findIndex(p => same(p, G.body) || same(p, G.soul)), doom = end >= 0, steps = doom ? path.slice(0, end + 1) : path, prey = doom ? (same(path[end], G.body) ? B : O) : null;
-    const name = { body: 'the body', soul: 'you', lure: 'the noise', bones: 'the burning bones' }[t.why], stay = !path.length, held = t.why === 'fire' ? 'The fire is holding it back.' : 'The noise is holding it.', said = `rolled a ${n}`;
-    G.say = { body: doom ? 'It’s coming!' : 'The ghost is moving. You can’t see it.', soul: doom ? 'It’s coming!' : saw ? (stay ? held : t.why === 'fire' ? `It ${said} but the fire is in its way.` : `It ${said} and is going for ${name}.`) : 'The ghost is moving, out of your sight.' }; f('roll', { n: roll, saw, doom, prey, extra: !!extra, grand: !!G.last && G.last.id === 'burn' && G.last.s === 2 && G.last.d.left === 1 });
+    const n = pick(G, LEVELS[G.level].die), roll = n; const t = target(Object.assign({}, G, { summon: null }), roll), saw = spotted(G), star = starry(G) && middle(G), full = t.path.slice(0, roll), stop = star ? full.findIndex(p => same(p, star)) : -1, path = stop < 0 ? full : full.slice(0, stop + 1), end = path.findIndex(p => same(p, G.body) || same(p, G.soul)), doom = end >= 0, steps = doom ? path.slice(0, end + 1) : path, prey = doom ? (same(path[end], G.body) ? B : O) : null;
+    const name = { body: 'the body', soul: 'you', lure: 'the noise' }[t.why], stay = !path.length, held = t.why === 'fire' ? 'The fire is holding it back.' : 'The noise is holding it.', said = `rolled a ${n}`;
+    G.say = { body: doom ? 'It’s coming!' : 'The ghost is moving. You can’t see it.', soul: doom ? 'It’s coming!' : saw ? (stay ? held : t.why === 'fire' ? `It ${said} but the fire is in its way.` : `It ${said} and is going for ${name}.`) : 'The ghost is moving, out of your sight.' }; f('roll', { n: roll, saw, doom, prey, extra: !!extra });
     steps.forEach((p, i) => { G.ghost = p; f('gstep', { p, i, doom, prey, left: steps.length - 1 - i }); check('gstep'); });
     // say why it stopped where it did, so a ghost that doesn't move never looks like a mistake
     const start = came ? `${came} and ${said}` : `The ghost ${said}`, there = t.why === 'lure' && same(G.ghost, t.to);
-    const why = t.why === 'fire' ? `${start}, but the fire is the only way to ${bonesOr(G)}, so it ${steps.length ? `stopped after ${steps.length === 1 ? '1 step' : steps.length + ' steps'}` : 'didn’t move'}.` : there ? `${start}, but the noise ${stay ? 'kept it where it is' : 'stopped it there'}. The noise has faded now.` : `${start} and went for ${name}.`;
+    const why = t.why === 'fire' ? `${start}, but the fire is the only way to the body, so it ${steps.length ? `stopped after ${steps.length === 1 ? '1 step' : steps.length + ' steps'}` : 'didn’t move'}.` : there ? `${start}, but the noise ${stay ? 'kept it where it is' : 'stopped it there'}. The noise has faded now.` : `${start} and went for ${name}.`;
     if (there) G.lure = null;      // it's found what made the noise
     if (doom) { caught(prey); if (prey === O && t.why === B) { const m = ' It was after the body, and the soul was in its way.'; G.say.body += m; G.say.soul += m; } } else G.say = { body: 'The ghost has moved. Ask the soul where it is.', soul: !spotted(G) ? 'The ghost has moved, but you can’t see it.' : why };
+    if (!doom && G.news) { G.say.body += G.news; G.say.soul += G.news; } if (G.bound && !G.over) { const m = `The ghost is caught in the pentagram! It’s stuck for ${G.bound} of its turns.`; G.say = { body: m, soul: m }; }
     check('ghost');
   };
   // walking into a haunted room. If the curse is live, the ghost starts its next turn in there. Only the soul can tell.
@@ -342,14 +389,14 @@ function run(G0, cmd) {
       if (o.a === 'rattle') { const on = [...G.inside]; G.lure = { kind: 'rattle', on, at: floorBy(G, on), turns: LURE }; G.say.soul = ''; f('rattle', { at: on }); }
       if (o.a === 'skim') { G.blobs++; G.skimmed = true; G.say.soul = 'You skim a little off the ghost.'; f('skim', { at: G.ghost }); }
       if (o.a === 'exorcise') { const t = roomAtDoor(G, G.body), i = t.c + ',' + t.r, inside = tid(G.ghost) === i, saw = spotted(G), was = G.summon; for (const q of ['cursed', 'live', 'woken']) G[q] = G[q].filter(x => x !== i); const forming = !!was && was.room === t.n; if (forming) { G.summon = null; den(); } else if (inside) { const keep = G.summon; den(); G.summon = keep; }
-        G.say = { body: `The ${low(t.n)} is clean. Was anything in there? Ask the soul.`, soul: forming ? `It was forming in there. Now the ghost is ${burning(G) ? 'at the far end of the house' : 'back in the crypt'}.` : inside && saw ? `It worked. The ghost is ${burning(G) ? 'at the far end of the house' : 'back in the crypt'}.` : inside ? 'The body exorcised a room, and something howled.' : `The body exorcised the ${low(t.n)}. The ghost wasn’t in there.` }; f('exorcise', { room: i }); }
+        G.say = { body: `The ${low(t.n)} is clean. Was anything in there? Ask the soul.`, soul: forming ? `It was forming in there. Now the ghost is back in the crypt.` : inside && saw ? `It worked. The ghost is back in the crypt.` : inside ? 'The body exorcised a room, and something howled.' : `The body exorcised the ${low(t.n)}. The ghost wasn’t in there.` }; f('exorcise', { room: i }); }
       if (o.a === 'pull') { const to = settle(G, G.soul); G.body = to; if (!same(to, G.soul)) { G.soul = [...to]; G.inside = null; } G.say.body = 'The soul pulled you through.'; f('fling', { who: B, to }); }
       if (o.a === 'back') { lose(); G.soul = [...G.body]; G.inside = null; f('fling', { who: O, to: G.soul }); }
-      if (o.a === 'pick') { delete G.items[o.id]; G.hold[who] = o.id; if (o.id === 'bones' && G.summon && G.summon.why === 'bones') G.summon = null; G.say[who] = `You’re carrying ${ITEMS[o.id].name}. ${ITEMS[o.id].how}`; if (o.id === 'bones') G.say.soul = `The body has the bones, so the tether is only ${BONES}.`; const path = o.drag; if (path) { lose(); G.soul = path[path.length - 1]; G.inside = null; } f('pick', { who, drag: path }); }
-      if (o.a === 'drop') { G.items[h.id] = settle(G, G[who]); G.hold[who] = null; if (h.id === 'bones') { G.summon = { at: [...G.items.bones], why: 'bones' }; G.say = { body: 'The ghost will start its next turn on the bones. Get away from them.', soul: 'The body put the bones down. The ghost will start its next turn on them.' }; } f('drop', { who }); }
+      if (o.a === 'pick') { delete G.items[o.id]; G.hold[who] = o.id; G.say[who] = `You’re carrying ${ITEMS[o.id].name}. ${ITEMS[o.id].how}`; if (o.id === 'bones') G.say.soul = `The body has the bones, so the tether is only ${BONES}.`; const path = o.drag; if (path) { lose(); G.soul = path[path.length - 1]; G.inside = null; } f('pick', { who, drag: path }); }
+      if (o.a === 'drop') { G.items[h.id] = settle(G, G[who]); G.hold[who] = null; f('drop', { who }); }
       if (o.a === 'stove') { G.matches++; G.say.body = G.matches >= HOLD ? `You have all ${HOLD} matches.` : `You take a match. You have ${G.matches}.`; f('stove'); }
       if (o.a === 'use') { const r = o.r < 0 ? G.last : G.rituals[o.r]; defOf(r).use(G, r, who, cmd); f('use', { who, k: o.k, id: r.id }); if (G.scream) { delete G.scream; f('scream'); ghostMove(true); }
-        if (G.flung) { delete G.flung; const at = den(true); G.lure = null; G.say = { body: `The bones are burning! The flash threw the ghost to the ${at}. Keep it out of here for ${BURN} of its turns.`, soul: `The bones are burning! The flash threw the ghost to the ${at}, and it’s coming back for them. Keep it out for ${BURN} of its turns.` }; f('flare', { at: G.items.bones }); } }
+        if (G.pealed) { const at = G.pealed; delete G.pealed; f('peal', { at }); } }
       check('do');
     } else if (cmd.c === 'end') {
       if (cmd.turn && cmd.turn !== G.turn) NO('That turn has already ended. The ghost has moved.');
@@ -359,6 +406,10 @@ function run(G0, cmd) {
         ghostMove();
         if (G.lure && --G.lure.turns <= 0) G.lure = null; if (G.fire && --G.fire.turns <= 0) { G.scorch[k(G.fire.at)] = G.turn + 1 + SCORCH; G.fire = null; }
         const c = child(G); if (c && !c.d.follow && !G.over) { const p = route(walk(G, G.items.shadow), c.d.home)[0]; if (p) G.items.shadow = p; }
+        // the rot spreads at the end of the ghost's turn. A soul caught in it is spat out.
+        if (G.rot && !G.over) { const q = G.rot; q.at.push(...q.next); q.next = []; while (q.at.length > ROT) q.at.splice(q.at.findIndex(p => !same(p, q.heart)), 1); const shut = !isOpen(G, G.soul) && (rotten(G, G.soul) || (board(G).any[k(G.soul)] || []).every(p => rotten(G, p)));
+          if (shut) { lose(); const w = drift(G, G.soul).dist, to = Object.keys(w).filter(s => isOpen(G, unk(s)) && !isFurn(G, unk(s)) && !same(unk(s), G.ghost) && tether(unk(s), G.body) <= limit(G)).sort((a, b) => w[a] - w[b])[0], lost = Math.min(2, G.blobs), from = G.soul; G.soul = to ? unk(to) : [...G.body]; G.inside = null; G.blobs -= lost; G.say.soul = `The rot spread into your wall and spat you out${lost ? `. You lost ${lost} ectoplasm` : ''}. ` + (G.say.soul || ''); f('spat', { at: from, to: G.soul }); }
+          ooze(G, 3); }
         check('fade');
       }
       if (!G.over) { G.turn++; G.actions = ACTIONS; G.skimmed = false; G.marks = { body: null, soul: null }; f('turn'); }
@@ -366,7 +417,7 @@ function run(G0, cmd) {
   } catch (e) { if (e.rule) return { no: e.message }; throw e; }
   look(G); return { G, frames };
 }
-const card = (G, r, eye) => { const d = defOf(r), n = goal(r), lines = d.lines(r, eye).map((l, i) => ({ who: l[0], text: l[1], done: r.done || (l.length > 2 ? l[2] : r.s > i) })); return { id: r.id, name: d.name, icons: d.icons, done: r.done, lines, count: (d.count && d.count(r)) || `${lines.filter(l => l.done).length}/${lines.length}`, again: !!(d.again && !r.done && eye && d.again(r, eye)) }; };
-const api = { target, choice, limit, mirrored, seesLive, host, hazy, burning, floorBy, fireAt, haul, HOLD, TANK, RATTLE, PULL, BACK, FIRE, BURN, SKIM, SCORCH, LURE, child, VERSION: 7, SIGHT, INWALL, TETHER, ACTIONS, THROW, LEVELS, ROOMS, NAMES, DECO, EX, ITEMS, RITUALS, LAST, start, run, plan, reach, options, sight, spotted, walk, drift, route, tether, doors, touching, throwable, inWall, isOpen, isFurn, tileAt, roomOf, roomAtDoor, held, card, live, find, sq, k, unk, same, plural, landing, shape };
+const card = (G, r, eye) => { const d = defOf(r), n = goal(r), lines = d.lines(r, eye).map((l, i) => ({ who: l[0], text: l[1], done: r.done || (l.length > 2 ? l[2] : r.s > i) })); return { id: r.id, name: d.name, icons: d.icons, kind: KIND[kindOf(r.id)] || '', done: r.done, lines, count: (d.count && d.count(r)) || `${lines.filter(l => l.done).length}/${lines.length}`, again: !!(d.again && !r.done && eye && d.again(r, eye)) }; };
+const api = { target, choice, limit, mirrored, seesLive, host, hazy, floorBy, fireAt, haul, HOLD, TANK, RATTLE, PULL, BACK, FIRE, SKIM, BIND, ROT, CORNERS, rotten, kind, middle, starry, pairs, KINDS, deal, SCORCH, LURE, child, VERSION: 8, SIGHT, INWALL, TETHER, ACTIONS, THROW, LEVELS, ROOMS, NAMES, DECO, EX, ITEMS, RITUALS, LAST, start, run, plan, reach, options, sight, spotted, walk, drift, route, tether, doors, touching, throwable, inWall, isOpen, isFurn, tileAt, roomOf, roomAtDoor, held, card, live, find, sq, k, unk, same, plural, landing, shape };
 if (typeof module !== 'undefined') module.exports = api; root.Rules = api;
 })(typeof window !== 'undefined' ? window : globalThis);
