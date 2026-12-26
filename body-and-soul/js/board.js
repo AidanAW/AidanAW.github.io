@@ -146,12 +146,14 @@ async function play(f, i, after) {
   if (f.t === 'fling') { S('fling'); const n = f.who, t = tok[n], x0 = t.x, y0 = t.y; moving.add(n); follow(); await tween(560, u => { const e = ease(u), h = Math.sin(Math.PI * u); pose(n, { x: x0 + (f.to[0] - x0) * e, y: y0 + (f.to[1] - y0) * e, lift: 90 * h, rot: 360 * e, op: 1 - .5 * h }); }); moving.delete(n); pose(n, { rot: 0, op: 1 }); after(g); return puff(f.to, n); }
   if (f.t === 'roll') {
     B.home(); S('ghost'); await call(f.extra ? 'It heard that' : 'The ghost’s turn', 950, 'ghost');
-    if (f.doom) { gloom(1); S('dread'); if (tok.ghost.op < .9) { pose('ghost', { op: 0, x: g.ghost[0], y: g.ghost[1] }); await tween(500, u => pose('ghost', { op: u })); } after(g, { bare: true }); const a = g.ghost, b = g[f.prey]; await zoom(500, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], Math.max(900, 420 + 230 * Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])))); }
-    if (!f.doom && !f.grand && !(soulish && f.saw)) { after(g); return nap(500); }
-    const d = $('die'), n = f.grand ? 16 : 7; d.hidden = false; d.className = 'roll'; for (let j = 0; j < n; j++) { d.textContent = R.LEVELS[g.level].die[Math.floor(Math.random() * 6)]; S('die'); await nap(80 + (f.grand ? j * 9 : 0)); } d.textContent = f.n; d.className = 'land'; after(g, { bare: f.doom }); await nap(f.grand ? 1300 : 750); d.hidden = true; return;
+    // everyone watches the die, and it looks the same whatever's coming. Nothing gives the catch away until it has landed.
+    const d = $('die'), n = f.grand ? 16 : 7; d.hidden = false; d.className = 'roll'; for (let j = 0; j < n; j++) { d.textContent = R.LEVELS[g.level].die[Math.floor(Math.random() * 6)]; S('die'); await nap(80 + (f.grand ? j * 9 : 0)); } d.textContent = f.n; d.className = 'land'; await nap(f.grand ? 1300 : 700); d.hidden = true;
+    after(g, { bare: f.doom }); if (f.doom) await nap(250); return;
   }
   if (f.t === 'gstep') {
-    if (f.doom) { S('heart', f.i); const p = g[f.prey], q = f.p; zoom(420, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], 560 + 130 * f.left); await hop('ghost', q, f.i, f.left ? 1.7 : 2.4); return after(g, { bare: true }); }
+    if (f.doom) {      // then it dawns on you: darker, closer and clearer with every step
+      const far = f.i / Math.max(1, f.i + f.left); gloom(.25 + .75 * far); if (!f.i) S('dread'); if (tok.ghost.op < 1) pose('ghost', { op: Math.max(tok.ghost.op, .35 + .65 * far), x: G.ghost[0], y: G.ghost[1] });
+      S('heart', f.i); const p = g[f.prey], q = f.p; zoom(420, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], 560 + 130 * f.left); await hop('ghost', q, f.i, f.left ? 1.7 : 2.4); return after(g, { bare: true }); }
     const seen = was.view === 'soul' && G.hold.soul !== 'tune' && (R.sight(g, 'soul').has(k(G.ghost)) || sees(f.p)) || was.view === 'body' && (R.mirrored(G) || R.mirrored(g)); if (seen) { pose('ghost', { op: 1, x: G.ghost[0], y: G.ghost[1] }); await hop('ghost', f.p, f.i); } return after(g);
   }
   if (f.t === 'use' && f.k === 'light' && g.glow.length) { S('burn'); after(g); const p = g.glow[g.glow.length - 1]; boom(p, '#ffc864'); return nap(750); }

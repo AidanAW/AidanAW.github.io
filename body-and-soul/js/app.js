@@ -180,7 +180,8 @@ function ghostLine(G) {
   if (G.lure) return heedLine(heed());
   if (t.why === 'fire') return 'The fire has the ghost shut out.';
   if (t.why === 'bones') return `The ghost is ${plural(t.d, 'step')} from the burning bones.`;
-  return (s === undefined ? `The ghost can’t reach you in ${G.inside ? 'here' : 'the wall'}. It’s ${plural(b, 'step')} from the body.` : s === b ? `The ghost is ${plural(s, 'step')} from you both.` : `The ghost is ${plural(s, 'step')} from you and ${b} from the body.`) + (G.fire ? ' That’s going round the fire.' : '');
+  const top = ` It moves up to ${Math.max(...R.LEVELS[G.level].die)}.`;
+  return (s === undefined ? `The ghost can’t reach you in ${G.inside ? 'here' : 'the wall'}. It’s ${plural(b, 'step')} from the body.` : s === b ? `The ghost is ${plural(s, 'step')} from you both.` : `The ghost is ${plural(s, 'step')} from you and ${b} from the body.`) + (G.fire ? ' That’s going round the fire.' : '') + top;
 }
 function frame() {      // the parts that stay put while the game goes on
   if (S.where === 'game' + S.local) return; S.where = 'game' + S.local;
@@ -227,7 +228,7 @@ const title = () => h('div', { class: 'title', svg: '<img class="hall" src="img/
 function home() {
   const old = store.get('local', null), go = old && !old.over && old.T && old.v === R.VERSION;
   return [title(), h('div', { class: 'home' }, h('p', { class: 'lead' }, 'You died, a bit. Your soul is tied to your body, and the house has a ghost that only the soul can see. Finish three rituals, then the last one, and get put back together.'), err(),
-    seg('How fast is the ghost?', Object.entries(R.LEVELS).map(([v, l]) => [v, l.name]), S.level, v => { S.level = v; store.set('level', v); }),
+    seg('How fast is the ghost?', Object.entries(R.LEVELS).map(([v, l]) => [v, l.name]), S.level, v => { S.level = v; store.set('level', v); }), h('p', { class: 'small' }, `It moves ${Math.min(...R.LEVELS[S.level].die)} to ${Math.max(...R.LEVELS[S.level].die)} steps a turn.`),
     go ? h('div', { class: 'stack' }, btn(`Carry on practising (turn ${old.turn})`, () => solo(old), 'go'), btn('Practise in a new house', begin)) : btn('Practise on this phone, playing both', begin, online ? 'no' : 'go'),
     online ? h('div', { class: 'stack' }, h('h2', null, 'Play on two phones'), nick(), seg('You play', [['body', 'The body'], ['soul', 'The soul']], S.role, v => { S.role = v; store.set('role', v); }), btn(working ? 'Unlocking…' : 'Open a house', open, 'go', { disabled: working || !S.uid }),
       h('div', null, h('label', { for: 'code' }, 'Got a code?'), h('div', { class: 'row' }, h('input', { type: 'text', id: 'code', maxlength: 4, autocapitalize: 'characters', autocomplete: 'off', placeholder: '4 letters', value: S.codeIn, oninput: e => { S.codeIn = e.target.value; }, onkeydown: e => { if (e.key === 'Enter') find(); } }), btn('Join', find, 'no', { disabled: working || !S.uid })))) : null,
