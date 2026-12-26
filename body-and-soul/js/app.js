@@ -100,7 +100,7 @@ const mine = () => S.G && !S.busy && !S.wait && !S.G.over;
 function setPlan(p) { S.plan = p; S.mode = null; paint(); }
 function tap(p, door) {
   if (!mine()) return; const G = S.G, me = S.view;
-  if (S.mode === 'throw') { if (p && R.throwable(G).includes(k(p))) setPlan({ who: 'body', cmd: { c: 'do', who: 'body', a: 'throw', at: p }, fire: true, spot: p, title: 'Light a fire here?', note: `2 matches, 1 action. The ghost can’t cross it on its next turn, and nor can you. The soul can.`, go: 'Light it' }); return; }
+  if (S.mode === 'throw') { if (p && R.throwable(G).includes(k(p))) setPlan({ who: 'body', cmd: { c: 'do', who: 'body', a: 'throw', at: p }, fire: true, spot: p, title: 'Light a fire here?', note: `2 matches, 1 action. The ghost can’t cross it on its next turn, and nor can you. The soul can.${seesIt(G) && R.target(G).why === 'lure' ? ' The noise is already holding it, though.' : ''}`, go: 'Light it' }); return; }
   if (S.mode === 'enter') { if (p && R.hosts(G).includes(k(p))) setPlan(enterPlan(p)); return; }
   if (door && !same(G[me], door.at)) return walkTo(door.at, 'Walk to this door?', 'Then you can open it, for 1 more action.');
   if (door) return setPlan(null); if (!p) return;

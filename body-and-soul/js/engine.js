@@ -105,6 +105,7 @@ function sight(G, who) {
 }
 const spotted = G => G.hold.soul !== 'tune' && sight(G, 'soul').has(k(G.ghost));
 const mirrored = G => G.hold.body === 'mirror' && (walk(G, G.body, 3).dist[k(G.ghost)] ?? 9) <= 3;      // the body, in the mirror
+const bonesOr = G => (burning(G) ? 'the bones' : 'the body');
 const seesLive = (G, id) => sight(G, 'soul').has(k(sq(G.T[id], 4)));      // whether something's forming in there
 const hazy = (G, id) => G.hazed.includes(id) && !G.woken.includes(id);      // the body has seen the haze in that room. Only the body can.
 const burning = G => (G.last && G.last.id === 'burn' && G.last.s === 2 ? G.items.bones : null);
@@ -291,14 +292,18 @@ function run(G0, cmd) {
     if (!G.last && G.rituals.every(r => r.done)) { G.last = { id: G.lastId, s: 0, d: null, done: false }; if (LAST[G.lastId].set) LAST[G.lastId].set(G, G.last); const m = `All three are done. The last ritual: ${low(LAST[G.lastId].name)}.`; G.say = { body: m, soul: m }; f('last'); check(when); } };
   // doom: this move ends in a catch, so both players get to watch it come. grand: the last roll of the last ritual.
   const ghostMove = extra => {
+    let came = '';
     if (G.summon && !extra) { const s = G.summon, on = same(s.at, G.body) ? B : same(s.at, G.soul) ? O : null; G.ghost = [...s.at]; G.summon = null; settleCurses(); const where = s.why === 'bones' ? 'on the bones' : `in the ${low(s.room)}`;
-      G.say = { body: on ? 'It’s here!' : 'The ghost is on the move.', soul: spotted(G) ? `The ghost appears ${where}!` : `The ghost has gone to appear ${where}.` }; f('arrive', { at: s.at, doom: !!on, prey: on, saw: spotted(G) }); check('gstep'); if (G.over) return; if (on) { caught(on); check('ghost'); return; } }
+      G.say = { body: on ? 'It’s here!' : 'The ghost is on the move.', soul: spotted(G) ? `The ghost appears ${where}!` : `The ghost has gone to appear ${where}.` }; f('arrive', { at: s.at, doom: !!on, prey: on, saw: spotted(G) }); came = s.why === 'bones' ? 'It appeared on the bones' : `It appeared in the ${low(s.room)}`; check('gstep'); if (G.over) return; if (on) { caught(on); check('ghost'); return; } }
     else if (!extra) settleCurses();
     const n = pick(G, LEVELS[G.level].die), roll = n; const t = target(Object.assign({}, G, { summon: null }), roll), saw = spotted(G), path = t.path.slice(0, roll), end = path.findIndex(p => same(p, G.body) || same(p, G.soul)), doom = end >= 0, steps = doom ? path.slice(0, end + 1) : path, prey = doom ? (same(path[end], G.body) ? B : O) : null;
     const name = { body: 'the body', soul: 'you', lure: 'the noise', bones: 'the burning bones' }[t.why], stay = !path.length, held = t.why === 'fire' ? 'The fire is holding it back.' : 'The noise is holding it.', said = `rolled a ${n}`;
     G.say = { body: doom ? 'It’s coming!' : 'The ghost is moving. You can’t see it.', soul: doom ? 'It’s coming!' : saw ? (stay ? held : t.why === 'fire' ? `It ${said} but the fire is in its way.` : `It ${said} and is going for ${name}.`) : 'The ghost is moving, out of your sight.' }; f('roll', { n: roll, saw, doom, prey, extra: !!extra, grand: !!G.last && G.last.id === 'burn' && G.last.s === 2 && G.last.d.left === 1 });
     steps.forEach((p, i) => { G.ghost = p; f('gstep', { p, i, doom, prey, left: steps.length - 1 - i }); check('gstep'); });
-    if (doom) caught(prey); else G.say = { body: 'The ghost has moved. Ask the soul where it is.', soul: !spotted(G) ? 'The ghost has moved, but you can’t see it.' : t.why === 'fire' ? 'The fire held the ghost back.' : stay ? 'The noise held the ghost.' : `The ghost ${said} and went for ${name}.` };
+    // say why it stopped where it did, so a ghost that doesn't move never looks like a mistake
+    const more = G.lure ? G.lure.turns - 1 : 0, start = came ? `${came} and ${said}` : `The ghost ${said}`, there = t.why === 'lure' && same(G.ghost, t.to);
+    const why = t.why === 'fire' ? `${start}, but the fire is the only way to ${bonesOr(G)}, so it ${steps.length ? `stopped after ${steps.length === 1 ? '1 step' : steps.length + ' steps'}` : 'didn’t move'}.` : there ? `${start}, but the noise ${stay ? 'kept it where it is' : 'stopped it there'}. ${more ? `The noise lasts ${more === 1 ? '1 more turn' : more + ' more turns'}.` : 'The noise has faded now.'}` : `${start} and went for ${name}.`;
+    if (doom) caught(prey); else G.say = { body: 'The ghost has moved. Ask the soul where it is.', soul: !spotted(G) ? 'The ghost has moved, but you can’t see it.' : why };
     check('ghost');
   };
   // walking into a haunted room. If the curse is live, the ghost starts its next turn in there. Only the soul can tell.
