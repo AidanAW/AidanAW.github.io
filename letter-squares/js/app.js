@@ -79,7 +79,7 @@ function leave() {
   store.set('room', ''); history.replaceState(null, '', location.pathname); dlg.close(); paint();
 }
 function noName() { S.nick = cleanName(S.nick); if (S.nick) { store.set('name', S.nick); return false; } toast('Add your name first.'); return true; }
-const lobby = () => ({ v: 1, hostId: S.uid, phase: 'lobby', ownOn: store.get('ownOn', true), past: [], games: 0 });
+const lobby = () => ({ v: 1, hostId: S.uid, phase: 'lobby', ownOn: store.get('ownOn', true), peek: store.get('peek', false), past: [], games: 0 });
 async function hostRoom() {
   if (S.busy || noName()) return;
   S.busy = true; paint();
@@ -198,12 +198,14 @@ async function share(e) {
 const nameList = () => h('ul', { class: 'names' }, people().map(id => h('li', { class: S.P[id].online === false && 'away' }, nameOf(id), id === S.G.hostId && ' (host)', S.P[id].online === false && ' (away)')));
 const joinBox = t => h('div', { class: 'box' }, h('p', { text: t }), nameField(), h('button', { class: 'btn', style: 'margin-top:12px', onclick: () => joinRoom(S.room), text: 'Join' }));
 function vLobby() {
-  const G = S.G, n = people().length, opt = (v, t) => h('button', { 'aria-pressed': String(G.ownOn === v), 'data-own': String(v), onclick: () => { store.set('ownOn', v); writeGame({ ownOn: v }); }, text: t });
+  const G = S.G, n = people().length, opt = (v, t) => h('button', { 'aria-pressed': String(G.ownOn === v), 'data-own': String(v), onclick: () => { store.set('ownOn', v); writeGame({ ownOn: v }); }, text: t }),
+    see = (v, t) => h('button', { 'aria-pressed': String(!!G.peek === v), 'data-peek': String(v), onclick: () => { store.set('peek', v); writeGame({ peek: v }); }, text: t });
   return [h('div', { class: 'box' }, h('h2', { text: 'Room code' }), h('p', { class: 'roomcode', text: S.room }), h('button', { class: 'btn ghost', onclick: share, text: 'Share the link' }),
       h('h3', { text: 'Players' }), nameList()),
     !joined() ? joinBox('Add your name to play.') : h('div', { class: 'box' },
-      isHost() ? [h('h2', { text: 'Leftover letters' }), h('p', { class: 'soft', text: 'When 25 doesn\'t divide evenly between you, who picks the rest?' }), h('div', { class: 'seg' }, opt(true, 'Everyone picks their own'), opt(false, 'Keep calling them'))] : h('p', { text: 'Waiting for ' + nameOf(G.hostId) + ' to start.' }),
-      h('p', { style: 'margin:12px 0', 'data-role': 'split', text: n < 2 ? 'You need at least 2 players.' : shareText(Math.min(n, Q.MAX), G.ownOn) }),
+      isHost() ? [h('h2', { text: 'Leftover letters' }), h('p', { class: 'soft', text: 'When 25 doesn\'t divide evenly between you, who picks the rest?' }), h('div', { class: 'seg' }, opt(true, 'Everyone picks their own'), opt(false, 'Keep calling them')),
+        h('h2', { style: 'margin-top:20px', text: 'Other players\' grids' }), h('div', { class: 'seg' }, see(false, 'Hidden until the end'), see(true, 'Visible during play'))] : h('p', { text: 'Waiting for ' + nameOf(G.hostId) + ' to start.' }),
+      h('p', { style: 'margin:12px 0', 'data-role': 'split', text: n < 2 ? 'You need at least 2 players.' : shareText(Math.min(n, Q.MAX), G.ownOn) + (G.peek ? ' You can see each other\'s grids as you play.' : ' Grids stay hidden until the end.') }),
       n > Q.MAX && h('p', { text: 'Only the first ' + Q.MAX + ' people to join will play.' }),
       isHost() && h('button', { class: 'btn', onclick: start, disabled: n < 2, text: 'Start the game' })),
     h('div', { class: 'box' }, h('h2', { text: 'How to play' }), rules())];
@@ -254,8 +256,13 @@ function vPlay() {
       const sel = S.sel === c && canTap(c), ghost = !x && !(sel && !pen) && plan[c], show = x || (sel && behind && !pen ? letter : ghost || '');
       return h('button', { type: 'button', 'data-c': c, class: [sel && 'sel', !sel && c === lastCell && 'last', ownStage && !put.includes(Q.code(c)) && 'mine', ghost && 'ghosted', ghost && behind && !pen && ghost === letter && 'match', sel && pen && (S.down ? 'godown' : 'goright')].filter(Boolean).join(' ') || null, disabled: !canTap(c), 'aria-pressed': canTap(c) ? String(sel) : null, 'aria-label': where(c) + ', ' + (ghost ? 'pencilled ' : '') + (show || 'empty'), onclick: () => { if (pen && S.sel === c) S.down = !S.down; S.sel = c; paint(); }, text: show });
     })),
-    h('div', { class: 'dock' }, dock, !pen && !done && !ownStage && h('button', { class: 'link', onclick: () => pencilMode(true), text: Object.keys(plan).some(c => !grid[c]) ? 'Change your pencilled plan' : 'Pencil in a plan' }), holdUps.map(id => h('button', { class: 'link', onclick: () => writeGame({ out: Object.assign({}, G.out, { [id]: true }) }), text: nameOf(id) + ' has dropped out. Carry on without them' })))];
+    h('div', { class: 'dock' }, dock, !pen && !done && !ownStage && h('button', { class: 'link', onclick: () => pencilMode(true), text: Object.keys(plan).some(c => !grid[c]) ? 'Change your pencilled plan' : 'Pencil in a plan' }), holdUps.map(id => h('button', { class: 'link', onclick: () => writeGame({ out: Object.assign({}, G.out, { [id]: true }) }), text: nameOf(id) + ' has dropped out. Carry on without them' }))), G.peek && peekGrids(put.length, done)];
 }
+// Other players' grids, when the host has turned them on. A letter you haven't placed yet stays hidden, so nobody can wait and copy.
+const peekGrids = (n, done) => h('div', { class: 'peeks' }, active().filter(id => id !== S.uid).map(id => {
+  const g = Q.gridOf(S.G.letters, putOf(id).slice(0, n), done && finished(id) ? rec(id).own : '');
+  return h('div', { 'data-peek-id': id }, h('b', { text: nameOf(id) }), h('div', { class: 'grid', role: 'img', 'aria-label': nameOf(id) + '\'s grid: ' + [0, 1, 2, 3, 4].map(r => g.slice(r * 5, r * 5 + 5).map(x => x || 'blank').join(' ')).join(', ') }, g.map(x => h('div', { text: x }))));
+}));
 function vEnd() {
   const G = S.G, nm = id => (G.names && G.names[id]) || nameOf(id);
   const rows = Object.keys(G.final).map(id => Object.assign({ id, grid: [...G.final[id]] }, Q.scoreGrid([...G.final[id]], DICT))).sort((a, b) => b.total - a.total || (a.id === S.uid ? -1 : 0));

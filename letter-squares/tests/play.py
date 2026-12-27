@@ -53,6 +53,7 @@ with sync_playwright() as pw:
     word = 'TAREDINGOLEMURSPANYHEARTS'
     for i in range(22): callers.append(turn(P, word[i]))
     order = game(A, code)['order']; ok('strict rotation', [p.evaluate('__uid') for p in callers] == [order[i % 3] for i in range(23)])
+    ok('grids hidden by default', all(p.locator('.peeks').count() == 0 for p in P))
     # one player drops out before the last letter, the others carry on, then they return
     gone = next(p for p in P if not big(p).startswith('Your turn')); rest = [p for p in P if p != gone]; uid = gone.evaluate('__uid')
     gone.evaluate(f"firebase.database().ref('squares/rooms/{code}/players/{uid}/online').set(false)"); A.wait_for_timeout(80)
@@ -78,8 +79,13 @@ with sync_playwright() as pw:
         for L in 'TEAS': p.click(f'[data-k={L}]')
         p.click('text=Finish my grid')
     P[0].wait_for_selector('.rank'); ok('7 finish', P[6].locator('.rank li').count() == 7)
-    P, code = table(2, 844); P[0].click('[data-own=false]'); P[0].wait_for_timeout(80); P[0].click('text=Start the game'); P[0].wait_for_timeout(150)
-    for i in range(25): turn(P, random.choice('ETAOINSRLD'))
+    P, code = table(2, 664); ok('hidden is the default', P[0].get_attribute('[data-peek=false]', 'aria-pressed') == 'true'); P[0].click('[data-peek=true]'); P[0].wait_for_timeout(80); ok('friend is told', 'see each other' in P[1].inner_text('[data-role=split]')); P[0].screenshot(path='/tmp/sq_lobby2.png', full_page=True); P[0].click('[data-own=false]'); P[0].wait_for_timeout(80); P[0].click('text=Start the game'); P[0].wait_for_timeout(150)
+    for i in range(9): turn(P, 'STONERAIL'[i])
+    pg = lambda p: p.evaluate("[...document.querySelectorAll('.peeks .grid div')].map(b=>b.textContent||'.').join('')")
+    ok('each sees the other\'s grid', pg(P[0]) == g(P[1]) and pg(P[1]) == g(P[0]))
+    c = next(p for p in P if big(p).startswith('Your turn')); o = next(p for p in P if p != c); c.click('[data-k=Q]'); c.click('button:text-is("Call Q")'); c.wait_for_selector('text=Place the Q'); c.locator('.grid button:not([disabled])').first.click(); c.click('text=Put Q here'); o.wait_for_timeout(100)
+    ok('no copying a letter you haven\'t placed', 'Q' in g(c) and 'Q' not in pg(o)); shot(o, 'peek'); o.locator('.grid button:not([disabled])').first.click(); o.click('text=Put Q here'); o.wait_for_timeout(100); ok('then it shows', 'Q' in pg(o))
+    for i in range(15): turn(P, random.choice('ETAOINSRLD'))
     P[0].wait_for_selector('.rank'); ok('2 players, all 25 called', len(game(P[0], code)['letters']) == 25)
     P[0].click('#menuBtn'); P[0].fill('#note', 'Fun'); P[0].click('text=Save note'); P[0].wait_for_timeout(80); ok('note saved', 'Fun' in P[0].evaluate('localStorage.fakedb')); 
     h = b.new_page(viewport=dict(width=390, height=844)); h.route('**/firebasejs/**', lambda r: r.fulfill(body=FAKE if 'app-compat' in r.request.url else '', content_type='text/javascript')); h.add_init_script("window.__uid='z'"); h.goto(U); h.wait_for_selector('#nick'); h.screenshot(path='/tmp/sq_home.png', full_page=True)

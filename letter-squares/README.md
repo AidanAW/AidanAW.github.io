@@ -8,6 +8,7 @@ A pen-and-paper word game for 2 to 8 phones. Take turns calling letters; everyon
 - The first caller moves on one player each game.
 - Pencilled plans are private: they're kept on that phone and never sent. If one is already in a leftover square, it's filled in as a first guess.
 - Words aren't marked until the end.
+- Other players' grids are hidden until the end, unless the host turns them on in the lobby. Even then, a letter you haven't placed yet stays hidden, so nobody can copy.
 
 ## Files
 - `js/rules.js` scoring and sharing out letters, `js/app.js` rooms and screens
