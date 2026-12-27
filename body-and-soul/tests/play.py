@@ -52,7 +52,7 @@ with sync_playwright() as pw:
       if(f==='penta'){const t=G.T[find(G,'Ritual room')];G.body=sq(t,6);r.d.lit=[1,5,8,3];G.soul=sq(t,2);G.inside=[...G.soul]}
       if(f==='bells'){G.body=[...r.d.at[r.d.a]];G.soul=[...r.d.at[r.d.b]]}
       if(f==='halls'){G.body=[...r.d.at[0]];G.soul=[...G.body];r.d.lit[1]=true}
-      if(f==='procession'){G.soul=near(r.d.at[0],2);G.body=[...G.soul];r.d.passed[0]=true}
+      if(f==='procession'){G.soul=near(r.d.at[0],2);G.body=[...G.soul];r.s=1}
       if(last===f){G.rituals.forEach(q=>q.done=true);G.items={};const d=f==='trips'?{bones:'Library',flame:'Chapel',laid:['bones']}:null;G.last={id:f,s:d?1:0,d,done:false};
         if(d){G.hold.body='flame';const o=[1,3,5,7].map(n=>sq(T,n))[0];G.body=o;G.soul=[...o]}else{const e=R.EX[C.ex[0]],c=sq(C,4),door=[c[0]+2*e[2],c[1]+2*e[3]];G.body=door;G.soul=[...door];G.ghost=sq(T,[1,3,5,7].find(n=>n>2));G.last.s=1}}
       if(f!=='trap'&&R.tether(G.ghost,G.body)<8&&f!=='trips'||R.tether(G.body,G.soul)>6)continue;if(f==='trips')G.ghost=sq(G.T[G.hall],4);window.__f=f;game.solo(G);return true}}"""

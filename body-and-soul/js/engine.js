@@ -194,9 +194,18 @@ const RITUALS = {
     use(G, r, who) { if (!r.d.rung) { r.d.rung = who; G.say = { [who]: `You ring your bell. The ${other(who)} must ring the other one this turn.`, [other(who)]: `The ${who} rang a bell. Ring yours before the turn ends.` }; return; }
       const at = r.d.at[r.s === 0 ? r.d.a : r.d.b]; r.d.rung = null; r.s++; if (r.s < 2) G.lure = { kind: 'bell', on: at, at, turns: LURE }; const m = r.s < 2 ? 'Both bells ring, and the ghost heard. Now swap rooms and ring them again.' : ''; if (m) G.say = { body: m, soul: m }; G.pealed = at; },
     check(G, r, when) { if (when === 'ghost') r.d.rung = null; } },
-  procession: { name: 'The procession', icons: ['portrait'], set(G, r) { const at = spots(G, 2), w = whole(G), far = NAMES.filter(n => at.every(p => walk(w, p).dist[k(sq(G.T[find(G, n)], 4))] >= 4)); r.d = { at, passed: [false, false], room: pick(G, far.length ? far : NAMES) }; },
-    lines: r => [['ghost', `Lead it past both portraits in the corridors, in either order: ${r.d.passed.filter(Boolean).length} of 2 so far.`], ['ghost', `Then lead it into the ${low(r.d.room)}.`]], uses: () => [],
-    check(G, r) { const i = r.d.at.findIndex(p => same(p, G.ghost)); if (r.s === 0 && i >= 0 && !r.d.passed[i]) { r.d.passed[i] = true; G.news += ` It ${r.d.passed.every(Boolean) ? 'has now passed both portraits' : 'passed a portrait'}.`; if (r.d.passed.every(Boolean)) r.s = 1; } if (r.s === 1 && inRoom(G, G.ghost, r.d.room)) r.s = 2; } },
+  // portrait 1, portrait 2, then the room before any other. s: 0 not started, 1 past the first, 2 past both, 3 done
+  procession: { name: 'The procession', icons: ['portrait'], set(G, r) { const w = whole(G), pair = spots(G, 2), ok = [];
+      // the ghost's own way from portrait 2 to the room mustn't go back past portrait 1, or through another room
+      for (const at of [pair, [pair[1], pair[0]]]) { const W = walk(w, at[1]); for (const n of NAMES) { const to = sq(G.T[find(G, n)], 4), way = route(W, to); if (way.length >= 4 && !way.some(p => same(p, at[0]) || (roomOf(w, p) || { n }).n !== n)) ok.push([at, n]); } }
+      const [at, room] = ok.length ? pick(G, ok) : [pair, pick(G, NAMES)]; r.d = { at, room }; },
+    lines: r => [['ghost', 'Lead it past portrait 1, in the corridors.'], ['ghost', 'Then past portrait 2.'], ['ghost', `Then straight into the ${low(r.d.room)}. If it passes a portrait again or goes into any other room first, even the crypt, you start again.`]], uses: () => [],
+    check(G, r, when) { const i = when === 'gstep' ? r.d.at.findIndex(p => same(p, G.ghost)) : -1, t = r.s === 2 && roomOf(G, G.ghost);
+      if (i === 0) { G.news += r.s ? ' It passed portrait 1 again, so the procession starts from there.' : ' It passed portrait 1.'; r.s = 1; }
+      else if (i === 1 && r.s === 1) { G.news += ` It passed portrait 2. Now the ${low(r.d.room)}.`; r.s = 2; }
+      else if (i === 1 && r.s === 2) { G.news += ' It passed portrait 2 again, so the procession has to start over.'; r.s = 0; }
+      else if (t && t.n === r.d.room) r.s = 3;
+      else if (t) { G.news += ` It went into the ${low(t.n)}, so the procession has to start over.`; r.s = 0; } } },
   // the special ones: each brings something that isn't in other houses
   penta: { name: 'The pentagram', icons: ['penta'], room: 'Ritual room', set(G, r) { r.d = { lit: [] }; }, count: r => (r.s < 1 ? `${r.d.lit.length}/5 lit` : ''),
     lines: r => [[B, `Find the ritual room, and light a candle on each point of the pentagram: ${r.d.lit.length} of 5. 1 match each, standing on the point.`], ['ghost', `Lure it onto the middle. It’ll be stuck there for ${BIND} of its turns.`]],
@@ -243,7 +252,7 @@ const child = G => G.rituals.find(r => r.id === 'shadow' && !r.done);
 
 /* ---------- Starting ---------- */
 function start(o = {}) {
-  const G = { v: 9, gid: o.gid || '', level: LEVELS[o.level] ? o.level : 'normal', rs: 0, h: '', turn: 1, actions: ACTIONS, matches: HOLD, blobs: 3, hold: { body: null, soul: null }, items: {}, glow: [], cursed: [], live: [], woken: [], summon: null, bound: 0, rot: null, news: '', lure: null, fire: null, scorch: {}, marks: { body: null, soul: null }, skimmed: false, inside: null, hazed: [], seen: null, met: [], hit: null, over: null, last: null, caught: 0, say: {} };
+  const G = { v: 10, gid: o.gid || '', level: LEVELS[o.level] ? o.level : 'normal', rs: 0, h: '', turn: 1, actions: ACTIONS, matches: HOLD, blobs: 3, hold: { body: null, soul: null }, items: {}, glow: [], cursed: [], live: [], woken: [], summon: null, bound: 0, rot: null, news: '', lure: null, fire: null, scorch: {}, marks: { body: null, soul: null }, skimmed: false, inside: null, hazed: [], seen: null, met: [], hit: null, over: null, last: null, caught: 0, say: {} };
   G.rs = (o.seed ?? Math.floor(Math.random() * 2 ** 31)) | 0; G.h = String(G.rs);
   G.nerve = G.max = LEVELS[G.level].nerve; const ids = o.rituals || deal(G); if (o.rituals) G.h += '.' + ids; house(G, ids.map(i => RITUALS[i].room).filter(Boolean), ids.includes('bells')); const h = G.T[G.hall]; G.body = sq(h, 4); G.soul = sq(h, 4); G.ghost = pick(G, free(G, 'Crypt'));
   G.rituals = ids.map(id => ({ id, s: 0, d: null, done: false })); G.lastId = o.last || pick(G, Object.keys(LAST));
@@ -337,7 +346,8 @@ function run(G0, cmd) {
   const caught = who => { G.nerve--; G.caught++; G.hit = who; G.end = (roomOf(G, G[who]) || {}).n || ''; f('caught', { who }); const at = den(true); G.lure = null; const m = `The ghost caught the ${who}! You lose 1 nerve, and it goes back to the ${at}.`; G.say = { body: m, soul: m }; if (G.nerve <= 0) { G.over = 'lost'; G.end = { who, room: G.end }; } else delete G.end; f('den'); };
   const check = when => { if (G.over) return; for (const r of live(G)) { const d = defOf(r), was = r.s; if (d.check) d.check(G, r, when);
       if (r.s >= goal(r)) { r.done = true; if (r === G.last) { G.over = 'won'; f('won'); return; }
-      curse(G, 2); const m = `${d.name}: done!${d.after ? d.after(r) : ''} Two more rooms are haunted.`; G.say = { body: m, soul: m }; f('ritual', { id: r.id }); } else if (r.s > was) f('progress', { id: r.id }); }
+      curse(G, 2); G.news = ''; const m = `${d.name}: done!${d.after ? d.after(r) : ''} Two more rooms are haunted.`; G.say = { body: m, soul: m }; f('ritual', { id: r.id }); } else if (r.s > was) f('progress', { id: r.id }); }
+    if (when !== 'gstep' && G.news) { for (const w of [B, O]) G.say[w] = (G.say[w] || '') + G.news; G.news = ''; }      // what the ghost set off on its way
     if (!G.last && G.rituals.every(r => r.done)) { G.last = { id: G.lastId, s: 0, d: null, done: false }; if (LAST[G.lastId].set) LAST[G.lastId].set(G, G.last); const m = `All three are done. The last ritual: ${low(LAST[G.lastId].name)}.`; G.say = { body: m, soul: m }; f('last'); check(when); } };
   // doom: this move ends in a catch, so both players get to watch it come. grand: the last roll of the last ritual.
   const ghostMove = extra => {
@@ -355,7 +365,7 @@ function run(G0, cmd) {
     const why = t.why === 'fire' ? `${start}, but the fire is the only way to the body, so it ${steps.length ? `stopped after ${steps.length === 1 ? '1 step' : steps.length + ' steps'}` : 'didn’t move'}.` : there ? `${start}, but the noise ${stay ? 'kept it where it is' : 'stopped it there'}. The noise has faded now.` : `${start} and went for ${name}.`;
     if (there) G.lure = null;      // it's found what made the noise
     if (doom) { caught(prey); if (prey === O && t.why === B) { const m = ' It was after the body, and the soul was in its way.'; G.say.body += m; G.say.soul += m; } } else G.say = { body: 'The ghost has moved. Ask the soul where it is.', soul: !spotted(G) ? 'The ghost has moved, but you can’t see it.' : why };
-    if (!doom && G.news) { G.say.body += G.news; G.say.soul += G.news; } if (G.bound && !G.over) { const m = `The ghost is caught in the pentagram! It’s stuck for ${G.bound} of its turns.`; G.say = { body: m, soul: m }; }
+    if (G.bound && !G.over) { const m = `The ghost is caught in the pentagram! It’s stuck for ${G.bound} of its turns.`; G.say = { body: m, soul: m }; }
     check('ghost');
   };
   // walking into a haunted room. If the curse is live, the ghost starts its next turn in there. Only the soul can tell.
@@ -418,6 +428,6 @@ function run(G0, cmd) {
   look(G); return { G, frames };
 }
 const card = (G, r, eye) => { const d = defOf(r), n = goal(r), lines = d.lines(r, eye).map((l, i) => ({ who: l[0], text: l[1], done: r.done || (l.length > 2 ? l[2] : r.s > i) })); return { id: r.id, name: d.name, icons: d.icons, kind: KIND[kindOf(r.id)] || '', done: r.done, lines, count: (d.count && d.count(r)) || `${lines.filter(l => l.done).length}/${lines.length}`, again: !!(d.again && !r.done && eye && d.again(r, eye)) }; };
-const api = { target, choice, limit, mirrored, seesLive, host, hazy, floorBy, fireAt, haul, HOLD, TANK, RATTLE, PULL, BACK, FIRE, SKIM, BIND, ROT, CORNERS, rotten, kind, middle, starry, pairs, KINDS, deal, SCORCH, LURE, child, VERSION: 9, SIGHT, INWALL, TETHER, ACTIONS, THROW, LEVELS, ROOMS, NAMES, DECO, EX, ITEMS, RITUALS, LAST, start, run, plan, reach, options, sight, spotted, walk, drift, route, tether, doors, touching, throwable, inWall, isOpen, isFurn, tileAt, roomOf, roomAtDoor, held, card, live, find, sq, k, unk, same, plural, landing, shape };
+const api = { target, choice, limit, mirrored, seesLive, host, hazy, floorBy, fireAt, haul, HOLD, TANK, RATTLE, PULL, BACK, FIRE, SKIM, BIND, ROT, CORNERS, rotten, kind, middle, starry, pairs, KINDS, deal, SCORCH, LURE, child, VERSION: 10, SIGHT, INWALL, TETHER, ACTIONS, THROW, LEVELS, ROOMS, NAMES, DECO, EX, ITEMS, RITUALS, LAST, start, run, plan, reach, options, sight, spotted, walk, drift, route, tether, doors, touching, throwable, inWall, isOpen, isFurn, tileAt, roomOf, roomAtDoor, held, card, live, find, sq, k, unk, same, plural, landing, shape };
 if (typeof module !== 'undefined') module.exports = api; root.Rules = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -139,7 +139,7 @@ function spotNote(p) {
     if (r.id === 'rot' && me === 'body' && G.rot && r.d.met && same(p, G.rot.heart)) return 'The heart of the rot. Stand beside it and burn it, for 2 matches.';
     if (r.id === 'halls') { const i = r.d.at.findIndex(q => same(p, q)); if (i >= 0) return r.d.lit[i] ? 'A lit torch. The ghost puts it out if it comes past.' : 'An unlit torch. The body can light it from here, for 1 match.'; }
     if (r.id === 'bells') for (const n of [r.d.a, r.d.b]) if (same(p, r.d.at[n])) return `The ${(r.s === 0) === (n === r.d.a) ? 'body' : 'soul'} rings this bell next.`;
-    if (r.id === 'procession') { const i = r.d.at.findIndex(q => same(p, q)); if (i >= 0) return r.d.passed[i] ? 'The ghost has passed this portrait.' : 'A portrait of someone dead. The ghost has to come past it.'; }
+    if (r.id === 'procession') { const i = r.d.at.findIndex(q => same(p, q)); if (i >= 0) return `Portrait ${i + 1}. ${r.s > i ? 'The ghost has passed it. If it passes again, you start over.' : i ? 'The ghost has to pass portrait 1, then this one.' : 'The ghost has to pass this one first.'}`; }
     if (r.id === 'penta' && R.roomOf(G, p)?.n === 'Ritual room') { const n = (p[0] % 3) + 3 * (p[1] % 3); if (n === 4) return 'The middle of the pentagram.'; if (R.CORNERS.includes(n)) return r.d.lit.includes(n) ? 'A lit point.' : 'A point of the pentagram. The body can light a candle here, for 1 match.'; }
   } return ''; }
 function thing(p) { const t = R.tileAt(S.G, p); if (!t) return null; const n = (p[0] % 3) + 3 * (p[1] % 3); if (!t.n) return R.DECO[t.ex].includes(n) ? { n: 'wall ornament', deco: 1 } : null; const id = Object.keys(R.kind(t).things).find(q => R.kind(t).things[q].includes(n)); return id ? Object.assign({ id, room: t.n }, THINGS[id]) : null; }
