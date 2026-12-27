@@ -201,6 +201,26 @@
       },
       "notes": { ".read": true, "$id": { ".write": "auth != null && !data.exists() && newData.exists()", ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 1000" } },
       "logs": { ".read": true, "$id": { ".write": "auth != null && newData.exists()", ".validate": "newData.isString() && newData.val().length < 100000" } }
+    },
+
+    "squares": {
+      "rooms": {
+        "$code": {
+          ".read": "auth != null",
+          "meta": { ".write": "auth != null && !data.exists() && $code.matches(/^[A-Z]{4}$/)" },
+          "players": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 16 && (!newData.child('put').exists() || newData.child('put').val().length <= 25) && (!newData.child('own').exists() || newData.child('own').val().length <= 50)"
+            }
+          },
+          "game": {
+            ".write": "auth != null && root.child('squares/rooms/' + $code + '/players/' + auth.uid).exists()",
+            ".validate": "newData.child('rev').isNumber() && newData.child('rev').val() === (data.exists() ? data.child('rev').val() + 1 : 1) && newData.child('json').isString() && newData.child('json').val().length < 50000"
+          }
+        }
+      },
+      "notes": { ".read": true, "$id": { ".write": "auth != null && !data.exists() && newData.exists()", ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 1000" } }
     }
   }
 }
