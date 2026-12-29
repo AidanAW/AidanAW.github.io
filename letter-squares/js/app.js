@@ -28,7 +28,7 @@ function h(tag, props, ...kids) {
 }
 
 /* ---------- State ---------- */
-const S = { uid: null, ready: false, online: true, room: '', G: null, rev: 0, P: {}, nick: store.get('name', ''), codeIn: '', busy: false, sel: null, letter: '', own: {}, show: {}, notice: '', pencil: false, down: false };
+const S = { uid: null, ready: false, online: true, room: '', G: null, rev: 0, P: {}, nick: store.get('name', ''), codeIn: '', busy: false, sel: null, letter: '', own: {}, show: {}, notice: '' };
 let listeners = [], stage = '';
 const roomRef = p => db.ref(ROOT + 'rooms/' + S.room + (p ? '/' + p : ''));
 const cleanName = v => String(v || '').trim().slice(0, 16);
@@ -147,22 +147,20 @@ function maybeEnd() {
   }, ids[0] === S.uid ? 300 : 1500);
 }
 
-// Pencilled letters: private plans that stay on this phone. They never count, and a real letter replaces them.
+// Pencil marks: small letters in the margin of a square, like sudoku notes. They stay on this phone and never count.
+const MARKS = 6;
 const marks = () => { const m = store.get('pencil', null); return m && S.G && m.gid === S.G.gid ? m.at : {}; };
 function pencilIn(c) {
-  const at = marks(), inked = putOf(S.uid);
-  if (S.sel == null || inked.includes(Q.code(S.sel))) return;
-  if (c) at[S.sel] = c; else delete at[S.sel];
-  store.set('pencil', { gid: S.G.gid, at });
-  // like a crossword: move along the word, skipping squares already filled in
-  if (c) for (let n = S.sel, step = S.down ? 5 : 1; ;) { if (S.down ? n >= 20 : n % 5 === 4) break; n += step; if (!inked.includes(Q.code(n))) { S.sel = n; break; } }
-  paint();
+  if (S.sel == null || putOf(S.uid).includes(Q.code(S.sel))) return;
+  const at = marks(), was = at[S.sel] || '', now = was.includes(c) ? was.replace(c, '') : was + c;
+  if (now.length > MARKS) return toast('A square holds ' + MARKS + ' pencil marks. Tap one of its letters again to rub it out.');
+  if (now) at[S.sel] = now; else delete at[S.sel];
+  store.set('pencil', { gid: S.G.gid, at }); paint();
 }
-function pencilMode(on) { S.pencil = on; S.down = false; S.sel = null; paint(); }
 
 /* ---------- Pieces ---------- */
 const KEYS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
-const keyboard = (picked, fn, off) => h('div', { class: 'keys', role: 'group', 'aria-label': 'Letters' }, KEYS.map(r => h('div', null, [...r].map(c => h('button', { type: 'button', 'data-k': c, 'aria-pressed': String(c === picked), disabled: off, onclick: () => fn(c), text: c })))));
+const keyboard = (picked, fn, off) => h('div', { class: 'keys', role: 'group', 'aria-label': 'Letters' }, KEYS.map(r => h('div', null, [...r].map(c => h('button', { type: 'button', 'data-k': c, 'aria-pressed': String(picked.includes(c)), disabled: off, onclick: () => fn(c), text: c })))));
 const pressKey = c => { S.letter = c; paint(); };
 const where = c => 'Row ' + (Math.floor(c / 5) + 1) + ', column ' + (c % 5 + 1);
 const nameField = () => [h('label', { for: 'nick', text: 'Your name' }), h('input', { id: 'nick', maxlength: 16, autocomplete: 'nickname', value: S.nick, oninput: e => { S.nick = e.target.value; } })];
@@ -170,7 +168,7 @@ const points = () => h('div', { class: 'sq' }, [[3, 9, 'nine'], [4, 16, 'sixteen
 const rules = () => [h('ol', null,
     h('li', { text: 'Take turns to call out any letter. Repeats are fine.' }),
     h('li', { text: 'Everyone puts each letter somewhere in their own grid. Once it\'s in, it stays.' }),
-    h('li', { text: 'Pencil in a plan whenever you like. Only you can see it, and it doesn\'t count.' }),
+    h('li', { text: 'To plan ahead, tap an empty square and then any letters. They go in small, like sudoku notes, and only you see them. Tap a letter again to rub it out.' }),
     h('li', { text: 'When the grid is full, words read across and down score:' })),
   points(),
   h('p', { text: 'A word inside a longer one doesn\'t count: STONE scores 25, with nothing extra for TON or ONE. Two 3-letter words can share one letter: SPANY gives SPA and ANY, for 18.' }),
@@ -223,9 +221,9 @@ function vPlay() {
   if (ownStage && !done) for (const c in S.own) grid[c] = S.own[c];
   const slow = active().filter(id => !caughtUp(id)), caller = callerNow(), empties = grid.map((x, c) => x ? -1 : c).filter(c => c >= 0);
   if (ownStage && !done && S.sel == null && empties.length) S.sel = empties[0];
-  const pen = S.pencil && !done && !ownStage, plan = marks();
-  const canTap = c => done ? false : pen ? !grid[c] : ownStage ? !put.includes(Q.code(c)) : behind && !grid[c];
-  let big, small, dock;
+  const plan = marks(), marked = !done && !ownStage;
+  const canTap = c => done ? false : ownStage ? !put.includes(Q.code(c)) : !grid[c];
+  let big, small, dock, button;
   if (done) {
     big = 'Your grid is full'; small = 'Waiting for ' + list(active().filter(id => !finished(id)));
   } else if (ownStage) {
@@ -236,27 +234,31 @@ function vPlay() {
   } else if (behind) {
     const missed = G.letters.length - put.length;
     big = 'Place the ' + letter; small = missed > 1 ? 'You have ' + missed + ' letters to catch up on.' : 'Letter ' + G.letters.length + ' of ' + G.called + ', called by ' + (G.by === me ? 'you' : nameOf(G.by));
-    dock = h('button', { class: 'btn', onclick: place, disabled: S.sel == null, text: S.sel == null ? 'Tap a square' : 'Put ' + letter + ' here' });
+    button = h('button', { class: 'btn', onclick: place, disabled: S.sel == null, text: S.sel == null ? 'Tap a square' : 'Put ' + letter + ' here' });
   } else if (slow.length) {
     big = 'Waiting for ' + list(slow); small = caller === me ? 'You call the next letter.' : caller ? nameOf(caller) + ' calls the next letter.' : 'That was the last called letter.';
-    if (caller === me) dock = keyboard(S.letter, pressKey);        // the next caller can choose while they wait
   } else if (caller === me) {
     big = 'Your turn to call a letter'; small = 'Letter ' + (G.letters.length + 1) + ' of ' + G.called;
-    dock = [keyboard(S.letter, pressKey), h('button', { class: 'btn', onclick: call, disabled: !S.letter, text: S.letter ? 'Call ' + S.letter : 'Pick a letter' })];
+    button = S.sel != null ? h('button', { class: 'btn', onclick: () => { S.sel = null; paint(); }, text: S.letter ? 'Back to calling ' + S.letter : 'Choose a letter to call' })
+      : h('button', { class: 'btn', onclick: call, disabled: !S.letter, text: S.letter ? 'Call ' + S.letter : 'Pick a letter' });
   } else { big = nameOf(caller) + ' is choosing a letter'; small = 'Letter ' + (G.letters.length + 1) + ' of ' + G.called; }
-  if (pen) {
-    const next = behind ? 'place the ' + letter : caller === me && !slow.length ? 'call a letter' : '';
-    small = S.sel == null ? 'Pencil: tap a square to plan a letter there.' : 'Pencil: tap the square again to write ' + (S.down ? 'across.' : 'down.');
-    dock = [keyboard(plan[S.sel] || '', pencilIn, S.sel == null), h('div', { class: 'pair' }, h('button', { class: 'btn ghost', onclick: () => pencilIn(''), disabled: S.sel == null || !plan[S.sel], text: 'Rub out' }), h('button', { class: 'btn', onclick: () => pencilMode(false), text: next ? 'Done: ' + next : 'Done' }))];
+  // One keyboard, always there. With a square picked it pencils into that square; otherwise the next caller chooses with it.
+  if (marked) {
+    const picked = S.sel != null, calling = caller === me && !behind;
+    dock = [picked ? keyboard(plan[S.sel] || '', pencilIn) : keyboard(calling ? S.letter : '', pressKey, !calling), button];
+    if (picked && !behind) small = 'Letters go in the yellow square as pencil marks.';
+    else if (!picked && !behind && !calling && !Object.keys(plan).length) small = 'Tap a square to pencil in ideas while you wait.';
   }
   const lastCell = put.length ? Q.cell(put[put.length - 1]) : -1;
   const holdUps = (done ? active().filter(id => !finished(id)) : slow.length ? slow : [caller]).filter(id => id && id !== me && S.P[id].online === false);
   return [h('div', { class: 'say' }, h('span', { class: 'big', text: big }), h('span', { class: 'soft', text: small })),
     h('div', { class: 'grid', role: 'group', 'aria-label': 'Your grid' }, grid.map((x, c) => {
-      const sel = S.sel === c && canTap(c), ghost = !x && !(sel && !pen) && plan[c], show = x || (sel && behind && !pen ? letter : ghost || '');
-      return h('button', { type: 'button', 'data-c': c, class: [sel && 'sel', !sel && c === lastCell && 'last', ownStage && !put.includes(Q.code(c)) && 'mine', ghost && 'ghosted', ghost && behind && !pen && ghost === letter && 'match', sel && pen && (S.down ? 'godown' : 'goright')].filter(Boolean).join(' ') || null, disabled: !canTap(c), 'aria-pressed': canTap(c) ? String(sel) : null, 'aria-label': where(c) + ', ' + (ghost ? 'pencilled ' : '') + (show || 'empty'), onclick: () => { if (pen && S.sel === c) S.down = !S.down; S.sel = c; paint(); }, text: show });
+      const sel = S.sel === c && canTap(c), show = x || (sel && behind ? letter : ''), m = x ? '' : plan[c] || '', hint = behind && m.includes(letter);
+      return h('button', { type: 'button', 'data-c': c, class: [sel && 'sel', !sel && c === lastCell && 'last', ownStage && !put.includes(Q.code(c)) && 'mine', hint && !sel && 'match'].filter(Boolean).join(' ') || null, disabled: !canTap(c), 'aria-pressed': canTap(c) ? String(sel) : null,
+        'aria-label': where(c) + ', ' + (show || 'empty') + (m ? ', pencilled ' + [...m].join(' ') : ''), onclick: () => { S.sel = sel && !ownStage ? null : c; paint(); } },
+      h('span', { class: m ? 'ink small' : 'ink', text: show }), m && h('span', { class: 'marks', 'aria-hidden': 'true' }, [...m].map(k => h('i', { class: hint && k === letter && 'now', text: k }))));
     })),
-    h('div', { class: 'dock' }, dock, !pen && !done && !ownStage && h('button', { class: 'link', onclick: () => pencilMode(true), text: Object.keys(plan).some(c => !grid[c]) ? 'Change your pencilled plan' : 'Pencil in a plan' }), holdUps.map(id => h('button', { class: 'link', onclick: () => writeGame({ out: Object.assign({}, G.out, { [id]: true }) }), text: nameOf(id) + ' has dropped out. Carry on without them' }))), G.peek && peekGrids(put.length, done)];
+    h('div', { class: 'dock' }, dock, holdUps.map(id => h('button', { class: 'link', onclick: () => writeGame({ out: Object.assign({}, G.out, { [id]: true }) }), text: nameOf(id) + ' has dropped out. Carry on without them' }))), G.peek && peekGrids(put.length, done)];
 }
 // Other players' grids, when the host has turned them on. A letter you haven't placed yet stays hidden, so nobody can wait and copy.
 const peekGrids = (n, done) => h('div', { class: 'peeks' }, active().filter(id => id !== S.uid).map(id => {
@@ -291,9 +293,9 @@ function paint() {
   const G = S.G, inPlay = G && S.room && G.phase === 'play', put = inPlay ? putOf(S.uid) : '';
   // Anything half-chosen belongs to one moment of one game
   const now = [S.room, G && G.gid, G && G.phase, inPlay && put.length].join();
-  if (now !== stage) { stage = now; S.sel = null; S.own = {}; S.show = {}; if (!inPlay) { S.letter = ''; S.pencil = false; }
-    // a plan already pencilled into the last squares is a good first guess at your own letters
-    if (inPlay && G.own && put.length >= G.called) { const m = marks(); for (const c in m) if (!put.includes(Q.code(+c))) S.own[c] = m[c]; }
+  if (now !== stage) { stage = now; S.sel = null; S.own = {}; S.show = {}; if (!inPlay) S.letter = '';
+    // a single letter pencilled into one of the last squares is a good first guess at your own letter
+    if (inPlay && G.own && put.length >= G.called) { const m = marks(); for (const c in m) if (m[c].length === 1 && !put.includes(Q.code(+c))) S.own[c] = m[c]; }
     if (inPlay || (G && G.phase === 'end')) scrollTo(0, 0); }
   $('status').textContent = S.room && !S.online ? 'Reconnecting…' : '';
   const view = !S.ready || (S.room && !G) ? [h('p', { class: 'wait', text: S.notice || 'Connecting…' })] : !S.room ? vHome() : { lobby: vLobby, play: vPlay, end: vEnd }[G.phase]();

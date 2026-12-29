@@ -6,7 +6,7 @@ A pen-and-paper word game for 2 to 8 phones. Take turns calling letters; everyon
 - 3 letters 9, 4 letters 16, 5 letters 25. A word inside a longer one doesn't count. Two words in a line can share at most one letter, which only fits two 3-letter words (SPANY: SPA + ANY, 18).
 - Leftover letters (host's choice in the lobby): everyone calls the same number and picks the remainder privately (24 + 1 for most groups, 21 + 4 for seven, none for five), or all 25 are called.
 - The first caller moves on one player each game.
-- Pencilled plans are private: they're kept on that phone and never sent. If one is already in a leftover square, it's filled in as a first guess.
+- Pencil marks: tap an empty square, then up to six letters, on the normal board (no separate mode). They're private: kept on that phone and never sent. A called letter is highlighted wherever it's pencilled. If a leftover square has exactly one mark, it's filled in as a first guess.
 - Words aren't marked until the end.
 - Other players' grids are hidden until the end, unless the host turns them on in the lobby. Even then, a letter you haven't placed yet stays hidden, so nobody can copy.
 
