@@ -221,6 +221,47 @@
         }
       },
       "notes": { ".read": true, "$id": { ".write": "auth != null && !data.exists() && newData.exists()", ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 1000" } }
+    },
+
+    "deaddrop": {
+      "rooms": {
+        "$code": {
+          ".read": "auth != null",
+          "meta": { ".write": "auth != null && !data.exists() && newData.child('by').val() === auth.uid && $code.matches(/^[A-Z]{4}$/)" },
+          "players": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 14 && (!newData.child('at').exists() || newData.child('at').val().length <= 400)"
+            }
+          },
+          "game": {
+            ".write": "auth != null && root.child('deaddrop/rooms/' + $code + '/meta/by').val() === auth.uid",
+            ".validate": "newData.child('rev').isNumber() && newData.child('json').isString() && newData.child('json').val().length < 50000"
+          }
+        }
+      },
+      "secret": {
+        "$code": {
+          ".read": "auth != null && root.child('deaddrop/rooms/' + $code + '/meta/by').val() === auth.uid",
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && root.child('deaddrop/rooms/' + $code + '/meta/by').val() === auth.uid",
+            ".validate": "newData.isString() && newData.val().length < 5000"
+          }
+        }
+      },
+      "inbox": {
+        "$code": {
+          ".read": "auth != null && root.child('deaddrop/rooms/' + $code + '/meta/by').val() === auth.uid",
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isString() && newData.val().length < 1000"
+          }
+        }
+      },
+      "notes": { ".read": true, "$id": { ".write": "auth != null && !data.exists() && newData.exists()", ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 1000" } },
+      "logs": { ".read": true, "$id": { ".write": "auth != null && !data.exists() && newData.exists()", ".validate": "newData.isString() && newData.val().length < 10000" } }
     }
   }
 }

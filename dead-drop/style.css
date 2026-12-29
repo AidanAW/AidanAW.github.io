@@ -1,0 +1,71 @@
+/* Wartime stationery: olive drab, khaki card, dark ink and one red. */
+@font-face{font-family:Cabin;font-weight:400;src:url(fonts/cabin-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Cabin;font-weight:700;src:url(fonts/cabin-latin-700-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"League Gothic";src:url(fonts/league-gothic-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Special Elite";src:url(fonts/special-elite-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Stardos Stencil";font-weight:700;src:url(fonts/stardos-stencil-latin-700-normal.woff2) format("woff2");font-display:swap}
+:root{--olive:#4b5137;--dark:#262b1d;--khaki:#b9a978;--sand:#ddd2aa;--paper:#f0e8cb;--ink:#1e2217;--red:#9c3a28;--green:#3f5230;--soft:#5a563c}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-bottom:90px}
+body{margin:0;min-height:100svh;background:var(--olive);color:var(--paper);font:17px/1.4 Cabin,"Gill Sans",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:10px;height:44px;padding:0 6px 0 16px;max-width:520px;margin:0 auto}
+header b{font:700 20px/1 "Stardos Stencil",Impact,serif}#status{flex:1;text-align:right;font-size:14px;color:var(--sand)}
+button{font:inherit;color:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
+:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
+#menuBtn{border:0;background:none;min-height:44px;padding:0 10px;text-decoration:underline;text-underline-offset:3px}
+main{max-width:520px;margin:0 auto;padding:6px 16px 24px}
+body.playing main{padding-bottom:84px}
+h1{font:400 clamp(46px,14vw,64px)/.94 "League Gothic",Impact,sans-serif;margin:6px 0 12px}
+h1.logo{font:700 clamp(46px,15vw,68px)/1 "Stardos Stencil",Impact,serif;text-align:center;margin:14px 0 8px}
+h2{font:400 32px/1 "League Gothic",Impact,sans-serif;margin:0 0 8px}h3{font-size:17px;margin:16px 0 6px}p{margin:0 0 10px}
+.box{background:var(--sand);color:var(--ink);padding:16px;margin:14px 0}.box.paper{background:var(--paper)}.box.dark{background:var(--dark);color:var(--paper)}
+.box ol,.box ul{padding-left:22px;margin:0 0 10px}.box li{margin-bottom:5px}
+.soft{font-size:16px;color:var(--soft)}.dark .soft,main>.soft{color:var(--sand)}.wait{padding:40px 0;text-align:center}
+label{display:block;font-weight:700;margin:0 0 4px}
+input,textarea{width:100%;font:inherit;font-size:19px;color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:0;padding:10px 12px;min-height:48px}
+#code{text-transform:uppercase;letter-spacing:.2em;font-weight:700}
+.btn{display:block;width:100%;min-height:52px;padding:10px 14px;border:0;background:var(--red);color:#fff;font-weight:700;font-size:19px}
+.btn.ghost{background:transparent;color:inherit;border:2px solid currentColor}.btn:disabled{background:#8b8562;color:#2b2d1e;cursor:default}
+.btn+.btn{margin-top:8px}.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;margin:12px 0}
+.link{border:0;background:none;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0}
+.roomcode{font:400 54px/1 "Special Elite",monospace;margin:6px 0 10px;letter-spacing:.06em}
+.names{list-style:none;padding:0!important;display:grid;grid-template-columns:1fr 1fr;gap:8px}.names li{background:var(--paper);padding:9px 12px;font-weight:700;margin:0!important}.names .away{opacity:.6}
+.hero{display:block;width:210px;margin:0 auto -6px}
+.lineup{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin:0 0 14px}.lineup img,.tray img{display:block;width:100%;aspect-ratio:5/7;object-fit:cover}
+.type{font-family:"Special Elite",monospace}
+/* the letter: a dull note with secret ink between the lines */
+.letter{background:var(--paper);color:var(--ink);padding:18px 18px 14px;margin:12px 0;font-family:"Special Elite",monospace;font-size:17px;line-height:1.5}
+.letter p{margin:0;color:#6b6547}.letter .ink{color:var(--red);font-size:21px;line-height:1.35;padding:4px 0 6px}
+/* suspects */
+.sus{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:10px 0}
+.sus button,.sus div{border:3px solid var(--paper);padding:0;background:var(--paper);color:var(--ink);min-width:0;font-size:14px;font-weight:700;text-align:center}
+.sus img{display:block;width:100%;height:84px;object-fit:cover;object-position:50% 30%}.sus span{display:block;padding:4px 0}
+.sus .on{border-color:#e8763a}.sus .dim img{opacity:.35}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.chips button{border:2px solid var(--khaki);background:none;min-height:46px;font-weight:700;font-size:16px;padding:0 4px}.chips [aria-pressed=true]{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+.yn{display:grid;grid-template-columns:1fr 1fr;gap:10px}.yn button{border:3px solid var(--ink);background:none;min-height:74px;padding:6px}.yn b{display:block;font:400 36px/1 "League Gothic",Impact,sans-serif}.yn [aria-pressed=true]{background:var(--ink);color:#fff}.yn button:disabled{opacity:.45}
+.yn.four{grid-template-columns:repeat(4,1fr);gap:7px}.yn.four button{font-size:14px;padding:6px 0}
+.ans{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:8px}.ans div{background:var(--olive);color:var(--paper);text-align:center;padding:7px 2px;font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis}.ans b{display:block;font:400 32px/1.05 "League Gothic",Impact,sans-serif}.ans .no{background:var(--dark)}
+.past{border-top:2px solid var(--khaki);padding-top:10px;margin-top:12px}.past:first-of-type{border:0;margin-top:0;padding-top:0}
+/* file */
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:12px 0}.cards figure{margin:0;background:var(--paper);padding:6px 6px 8px;color:var(--ink)}.cards img{display:block;width:100%;aspect-ratio:5/6;object-fit:cover}
+.cards figcaption{font-family:"Special Elite",monospace;font-size:17px;text-align:center;padding-top:8px}.cards small{display:block;font:15px/1.3 Cabin,sans-serif;text-align:center;padding-top:4px}
+.phrase{font:400 27px/1.2 "Special Elite",monospace;color:var(--red);margin:4px 0 8px}
+/* theory */
+.tray{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:6px 0}.tray button{border:2px solid var(--paper);background:var(--paper);padding:0;min-width:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.tray img{pointer-events:none}.tray [aria-pressed=true]{border-color:#e8763a}
+.row{background:var(--khaki);color:var(--ink);padding:7px;margin-bottom:7px;min-height:96px}.row.over{background:var(--paper)}
+.row .topline{display:grid;grid-template-columns:92px 1fr;gap:9px}.who button{display:block;width:100%;border:0;min-height:44px;font-weight:700}.who .nm{background:none;text-align:left;font-size:18px;padding:0 4px;overflow:hidden;text-overflow:ellipsis}.who .tm{background:var(--sand)}.who .ally{background:var(--green);color:#fff}.who .foe{background:var(--red);color:#fff}
+.has{display:flex;gap:5px;flex-wrap:wrap;align-content:flex-start}.has button{width:56px;border:0;background:none;padding:0;font-size:13px;font-weight:700;position:relative}.has img{display:block;width:100%;height:62px;object-fit:cover;object-position:50% 35%}.has .not img{filter:grayscale(1);opacity:.45}.has .not::after{content:"";position:absolute;left:0;top:0;width:100%;height:62px;background:linear-gradient(to top right,transparent 46%,var(--red) 47% 53%,transparent 54%)}
+.pills{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}.pills button{border:0;background:var(--sand);font-size:14px;min-height:36px;padding:0 9px}.pills .lie{background:var(--ink);color:#fff;text-decoration:line-through}
+.think{background:var(--paper);color:var(--ink);padding:12px 12px 14px;margin-top:10px}.think>b{display:block;min-height:46px;font-size:18px;line-height:1.3}
+.mine{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.mine img{display:block;width:100%;height:78px;object-fit:cover;object-position:50% 30%}.mine span{display:flex;align-items:center;justify-content:center;min-height:46px;text-align:center;font-weight:700;font-size:15px;line-height:1.15;background:var(--sand);padding:4px 2px}.mine .g{background:var(--red);color:#fff}.mine .s{background:var(--green);color:#fff}.mine .d{background:var(--ink);color:#fff}
+.dragged{position:fixed;width:60px;height:78px;object-fit:cover;border:3px solid var(--paper);pointer-events:none;z-index:9;transform:rotate(4deg)}
+/* orders and ending */
+.pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pick button{border:4px solid var(--paper);background:var(--paper);color:var(--ink);padding:0;font-weight:700;min-width:0}.pick img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 25%}.pick span{display:block;padding:6px 0}.pick .g{border-color:var(--red);background:var(--red);color:#fff}.pick .s{border-color:var(--green);background:var(--green);color:#fff}.pick button:disabled{opacity:.4}
+.scoreline{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}.scoreline b{font:400 clamp(96px,32vw,140px)/.85 "League Gothic",Impact,sans-serif;white-space:nowrap}
+.fate{display:grid;grid-template-columns:84px 1fr auto;gap:12px;align-items:center;background:var(--paper);color:var(--ink);margin-bottom:8px;padding-right:10px}.fate img{display:block;width:84px;height:92px;object-fit:cover;object-position:50% 25%}.fate h2{font-size:28px;margin:0}
+.stamp{font:700 17px/1.05 "Stardos Stencil",Impact,serif;border:3px solid;padding:6px 7px;transform:rotate(-8deg);color:var(--red);text-align:center}.stamp.good{color:var(--green)}
+.pt b{white-space:nowrap}.pt{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid #0003}.pt:first-of-type{border:0}
+#tabs:not([hidden]){position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--dark);padding:0 max(0px,calc(50vw - 260px)) env(safe-area-inset-bottom)}#tabs button{flex:1;border:0;background:none;color:var(--sand);min-height:58px;font-weight:700;border-top:4px solid transparent}#tabs [aria-current=page]{color:#fff;border-color:#e8763a;background:#363c29}#tabs .dot::after{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#e8763a;margin-left:6px;vertical-align:2px}
+dialog{border:0;background:var(--sand);color:var(--ink);max-width:480px;width:calc(100% - 24px);max-height:88svh;padding:18px;overflow:auto}dialog::backdrop{background:#000a}dialog ol,dialog ul{padding-left:22px}dialog li{margin-bottom:5px}dialog a{color:var(--red)}
+#toast{position:fixed;left:12px;right:12px;bottom:76px;max-width:496px;margin:auto;background:var(--ink);color:#fff;padding:13px 16px;z-index:10}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
