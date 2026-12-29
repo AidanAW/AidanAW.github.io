@@ -120,3 +120,5 @@ dialog{border:0;padding:0;background:#150e1f;color:var(--ink);border-radius:10px
 .dice{display:flex;gap:3px;justify-content:center;align-items:center}.dice i{font:700 14px/20px Averia,Georgia,serif;width:20px;height:20px;text-align:center;border-radius:4px;background:#d9d2ff;color:#1d0f0a}
 #odds{position:absolute;left:8px;top:8px;padding:4px 6px;border-radius:7px;background:#0c0811cc;pointer-events:none}.home .dice i{font-size:18px;line-height:28px;width:28px;height:28px}
 .rite h3 small{margin-left:.5em;font:400 .78rem/1 Averia,Georgia,serif;opacity:.75}
+.pickrow{display:grid;gap:4px;margin:10px 0}.pickrow select{font:inherit;color:#f2e6cf;background:#0c0811;border:2px solid #6b5a86;border-radius:8px;padding:10px;width:100%;min-height:46px}
+.slim{font-size:1rem!important}

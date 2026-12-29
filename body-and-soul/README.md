@@ -2,7 +2,7 @@
 
 A co-op haunted house game for two phones, or one person practising both parts. One player is the body and one is the soul, on a tether. Only the soul can see the ghost.
 
-- A new house every game. Three rituals: one special (it brings a hazard or a room that other houses don't have) and two of different kinds (find three, find and use, together). Then one of two last rituals in the crypt. The kinds are in `KINDS` in `engine.js`.
+- A new house every game. Three rituals: one special (it brings a hazard or a room that other houses don't have) and two of different kinds (find three, find and use, together). Then one of two last rituals in the crypt. The kinds are in `KINDS` in `engine.js`. Houses whose loop is too long for the ghost's top roll have a golem going round it (`bigLoop`). Practice games can choose their rituals (`pick`).
 - Practice on one phone works without Firebase.
 
 ## Files

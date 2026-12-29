@@ -20,12 +20,12 @@ const btn = (label, fn, cls, o) => h('button', Object.assign({ type: 'button', c
 /* ---------- State ---------- */
 // base is the newest game we know of. G is what's on screen, which lags while things are being acted out.
 const S = { uid: null, room: '', local: false, seat: -1, view: 'body', base: null, G: null, rev: 0, json: '', players: {}, plans: {}, online: true, busy: false, wait: false, err: '', codeIn: '',
-  log: store.get('log', null), nick: store.get('name', ''), role: store.get('role', 'body'), level: store.get('level', 'normal'), plan: null, mode: null, where: '', bump: [] };
+  log: store.get('log', null), nick: store.get('name', ''), role: store.get('role', 'body'), level: store.get('level', 'normal'), pick: store.get('pick', null), plan: null, mode: null, where: '', bump: [] };
 Sound.on = store.get('sound', true);
 let off = [], chain = Promise.resolve(), run = 0;
 const ref = p => db.ref(ROOT + S.room + (p ? '/' + p : '')), other = w => (w === 'body' ? 'soul' : 'body'), clean = v => String(v || '').trim().slice(0, 14), link = () => location.origin + location.pathname + '#' + S.room;
 const roleOf = (g, seat) => (seat === 0 ? g.host : other(g.host)), seatOf = (g, w) => (g.host === w ? 0 : 1), nameOf = w => (S.players[seatOf(S.G, w)] || {}).name || 'the ' + w;
-const newGame = (level, host) => Object.assign(R.start({ level, gid: Date.now().toString(36) + (Math.random() * 1e4 | 0) }), { host });
+const newGame = (level, host, pick) => Object.assign(R.start({ level, pick, gid: Date.now().toString(36) + (Math.random() * 1e4 | 0) }), { host });
 
 /* ---------- Changing the game ---------- */
 function send(cmd) {
@@ -36,7 +36,7 @@ function send(cmd) {
     .then(() => { if (no) toast(no); }).catch(e => { console.error(e); toast('That didn’t reach the other phone. Check your connection and try again.'); }).finally(() => { S.wait = false; paint(); });
 }
 function restart(swap) {
-  const g = newGame(S.G.level, swap ? other(S.G.host) : S.G.host), gid = S.G.gid; $('dlg').close();
+  const g = newGame(S.G.level, swap ? other(S.G.host) : S.G.host, S.local ? S.pick : null), gid = S.G.gid; $('dlg').close();
   if (S.local) { store.set('local', g); return fresh(g); }
   ref('game').transaction(cur => (!cur || JSON.parse(cur.json).g.gid !== gid ? undefined : { rev: cur.rev + 1, json: JSON.stringify({ g }) }), undefined, false).catch(e => { console.error(e); toast('That didn’t work. Check your connection.'); });
 }
@@ -44,7 +44,7 @@ function restart(swap) {
 // Every command is kept, so a game can be replayed exactly from its seed (tests/replay.js). Notes say which command they came after.
 const VERSION = R.VERSION, up = (p, v) => (db && S.uid ? db.ref('bodysoul/' + p).set(v) : Promise.reject(new Error('offline')));
 function record(g, c) {
-  if (!S.log || S.log.gid !== g.gid) S.log = { gid: g.gid, v: VERSION, seed: +g.h, level: g.level, host: g.host, solo: S.local, at: Date.now(), whole: g.turn === 1 && g.actions === R.ACTIONS && !c, cmds: [] };
+  if (!S.log || S.log.gid !== g.gid) S.log = { gid: g.gid, v: VERSION, seed: g.seed, pick: g.pick || null, level: g.level, host: g.host, solo: S.local, at: Date.now(), whole: g.turn === 1 && g.actions === R.ACTIONS && !c, cmds: [] };
   if (c) S.log.cmds.push(c); S.log.over = g.over; S.log.turn = g.turn; S.log.caught = g.caught; store.set('log', S.log); if (c && (c.c === 'end' || g.over)) sendLog();
 }
 function sendLog() { if (S.log && S.log.gid && S.log.cmds.length) up(`logs/${S.log.gid}-${S.local ? 's' : S.seat}`, JSON.stringify(S.log).slice(0, 99000)).catch(() => {}); }
@@ -97,7 +97,7 @@ const BUILD = +((document.querySelector('script[src*="app.js"]') || {}).src || '
 async function renew() { try { const t = await (await fetch('index.html?t=' + Date.now(), { cache: 'no-store' })).text(), n = +(t.match(/app\.js\?v=(\d+)/) || [])[1] || 0; if (n > BUILD && !new URLSearchParams(location.search).has('u' + n) && !(inGame() && !S.G.over)) { location.replace(location.pathname + '?u' + n + location.hash); return true; } } catch {} return false; }
 const begin = async () => { if (!await renew()) solo(); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) renew(); });
-function solo(old) { reset(); S.local = true; S.view = old ? S.view : 'body'; const g = old || newGame(S.level, 'body'); store.set('local', g); fresh(g); }
+function solo(old) { reset(); S.local = true; S.view = old ? S.view : 'body'; const g = old || newGame(S.level, 'body', S.pick); store.set('local', g); fresh(g); }
 const inGame = () => !!S.G && S.G.v === R.VERSION && (S.local || S.seat >= 0 && !!S.players[1]);
 
 /* ---------- Planning ---------- */
@@ -127,22 +127,23 @@ function heed(P) {
 }
 function heedLine(c, would) {
   if (!c) return ''; const prey = 'body', n = v => (v > 98 ? 'out of reach' : v);
-  if (c.why === 'fire') return 'The fire shuts the ghost out.'; if (!c.d) return `The ghost is right on the noise, so it ${would ? 'would stay' : 'will stay'} there for its next turn.`;
+  if (c.why === 'fire' || c.why === 'golem') return `The ${c.why} shuts the ghost out.`; if (!c.d) return `The ghost is right on the noise, so it ${would ? 'would stay' : 'will stay'} there for its next turn.`;
   return (c.d === c.pd ? `Noise and ${prey} are both ${plural(c.d, 'step')} from the ghost, so ` : `Noise ${n(c.d)} from the ghost, ${prey} ${n(c.pd)}: `) + `${would ? 'it would go' : 'it’s going'} for the ${c.why === 'lure' ? 'noise' : prey}.` + (c.reach ? ` A roll of ${c.reach} or more gets the soul.` : '');
 }
 // What everything is, and what it's for. ritual: extra words while that ritual is on the go.
 const THINGS = { cot: { n: 'cot' }, box: { n: 'music box', ritual: { song: 'Once the lost tune is in the nursery, the body lights a candle here.' } }, horse: { n: 'rocking horse' }, shelf: { n: 'bookshelf', ritual: { book: 'The right book is here. The soul has to read its name on the chapel altar first.' } }, desk: { n: 'writing desk' }, pans: { n: 'hanging pans' }, table: { n: 'table' }, bell: { n: 'bell' }, altar: { n: 'altar', ritual: { book: 'There’s a name on it that only the soul can read, from right beside it.' } }, pew: { n: 'pew' }, orb: { n: 'crystal ball', ritual: { seance: 'Once the piano candle is lit, the soul steps in here and rattles it.' } }, piano: { n: 'piano', ritual: { seance: 'The body lights a candle here to start the séance.' } }, vase: { n: 'vase' }, telescope: { n: 'telescope', ritual: { stars: 'The body looks through it, from right beside it.' } }, charts: { n: 'star charts' },
-  stove: { n: 'stove', does: `Gives 1 match for 1 action, up to ${R.HOLD}. Only the body can use it, from right beside it.`, ritual: { letters: 'The body burns the letters here.' } }, coffin: { n: 'coffin', ritual: { trap: 'Rattling it draws the ghost deep into the crypt.', trips: 'The bones and the flame go in here.' } }, statue: { n: 'stone angel' }, urn: { n: 'urn', ritual: { trap: 'It’s the furthest thing from the door.' } }, post: { n: 'candle stand', ritual: { penta: 'Rattling it draws the ghost onto the middle of the pentagram.' } } };
+  stove: { n: 'stove', does: `Gives 1 match for 1 action, up to ${R.HOLD}. Only the body can use it, from right beside it.`, ritual: { letters: 'The body burns the letters here.' } }, coffin: { n: 'coffin', ritual: { trap: 'Rattling it draws the ghost deep into the crypt.', trips: 'The bones and the flame go in here.' } }, statue: { n: 'stone angel' }, urn: { n: 'urn', ritual: { trap: 'It’s the furthest thing from the door.' } }, barrel: { n: 'barrel' }, crate: { n: 'crate' }, beast: { n: 'beast', ritual: { beast: 'It can’t reach you. The body burns its three chains, from where each is fixed to the floor.' } }, post: { n: 'candle stand', ritual: { penta: 'Rattling it draws the ghost onto the middle of the pentagram.' } } };
 // what a ritual has put on a square you can walk on
 function spotNote(p) {
-  const G = S.G, me = S.view; for (const r of R.live(G)) {
+  const G = S.G, me = S.view; if (R.golemAt(G, p)) return G.golem.stone ? '' : `The golem goes round the loop, ${R.TRUDGE} squares a turn, the way the arrows point. Nobody gets past it on foot, not even the ghost. If something’s in its way, it turns round.`; for (const r of R.live(G)) {
+    if (r.id === 'beast' && R.roomOf(G, p)?.n === 'Basement') { const i = R.rings(G).findIndex(q => same(p, q)); if (i >= 0) return r.d.burnt.includes(i) ? 'This chain is broken.' : 'A chain is fixed to the floor here. The body can burn it, for 1 match.'; }
     if (r.id === 'rot' && me === 'body' && G.rot && r.d.met && same(p, G.rot.heart)) return 'The heart of the rot. Stand beside it and burn it, for 2 matches.';
     if (r.id === 'halls') { const i = r.d.at.findIndex(q => same(p, q)); if (i >= 0) return r.d.lit[i] ? 'A lit torch. The ghost puts it out if it comes past.' : 'An unlit torch. The body can light it from here, for 1 match.'; }
     if (r.id === 'bells') for (const n of [r.d.a, r.d.b]) if (same(p, r.d.at[n])) return `The ${(r.s === 0) === (n === r.d.a) ? 'body' : 'soul'} rings this bell next.`;
     if (r.id === 'procession') { const i = r.d.at.findIndex(q => same(p, q)); if (i >= 0) return `Portrait ${i + 1}. ${r.s > i ? 'The ghost has passed it. If it passes again, you start over.' : i ? 'The ghost has to pass portrait 1, then this one.' : 'The ghost has to pass this one first.'}`; }
     if (r.id === 'penta' && R.roomOf(G, p)?.n === 'Ritual room') { const n = (p[0] % 3) + 3 * (p[1] % 3); if (n === 4) return 'The middle of the pentagram.'; if (R.CORNERS.includes(n)) return r.d.lit.includes(n) ? 'A lit point.' : 'A point of the pentagram. The body can light a candle here, for 1 match.'; }
   } return ''; }
-function thing(p) { const t = R.tileAt(S.G, p); if (!t) return null; const n = (p[0] % 3) + 3 * (p[1] % 3); if (!t.n) return R.DECO[t.ex].includes(n) ? { n: 'wall ornament', deco: 1 } : null; const id = Object.keys(R.kind(t).things).find(q => R.kind(t).things[q].includes(n)); return id ? Object.assign({ id, room: t.n }, THINGS[id]) : null; }
+function thing(p) { const t = R.tileAt(S.G, p); if (!t) return null; const n = (p[0] % 3) + 3 * (p[1] % 3); if (!t.n) return R.DECO[t.ex].includes(n) ? { n: 'wall ornament', deco: 1 } : null; const id = Object.keys(R.kind(t).things).find(q => R.kind(t).things[q].includes(n)); if (id === 'beast' && !R.live(S.G).some(r => r.id === 'beast')) return { id, room: t.n, n: 'heap of broken chains' }; return id ? Object.assign({ id, room: t.n }, THINGS[id]) : null; }
 function inspect(p, w) {
   const G = S.G, me = S.view, beside = [-1, 0, 1].flatMap(a => [-1, 0, 1].map(b => [p[0] + a, p[1] + b])).filter(q => R.isOpen(G, q) && !R.isFurn(G, q) && R.tileAt(G, q) === R.tileAt(G, p)), here = beside.some(q => same(q, G[me]));
   const best = here ? null : beside.map(q => R.plan(G, me, q)).filter(q => q.path).sort((a, b) => a.bad - b.bad || a.cost - b.cost)[0], extra = R.live(G).map(q => (w.ritual || {})[q.id]).filter(Boolean), fill = w.id === 'stove' && me === 'body' && here && R.options(G, me).find(o => o.a === 'stove');
@@ -187,7 +188,7 @@ function ghostLine(G) {
   if (soon && /next turn/.test(G.say.soul || '')) return ''; if (!seesIt(G)) return (soon || '') + (soon && G.lure ? ' ' + heedLine(heed()) : ''); if (soon) return `The ghost is still where you see it. ${soon}` + (G.lure ? ' ' + heedLine(heed()) : '');
   const t = R.target(G), at = p => t.w.dist[k(p)], s = at(G.soul), b = at(G.body);
   if (G.lure) return heedLine(heed());
-  if (t.why === 'fire') return 'The fire has the ghost shut out.';
+  if (t.why === 'fire' || t.why === 'golem') return `The ${t.why} has the ghost shut out.`;
   return (s === undefined ? `The ghost can’t reach you in ${G.inside ? 'here' : 'the wall'}. It’s ${plural(b, 'step')} from the body.` : s === b ? `The ghost is ${plural(s, 'step')} from you both.` : `The ghost is ${plural(s, 'step')} from you and ${b} from the body.`) + (G.fire ? ' That’s going round the fire.' : '');
 }
 function frame() {      // the parts that stay put while the game goes on
@@ -238,7 +239,7 @@ function home() {
   const old = store.get('local', null), go = old && !old.over && old.T && old.v === R.VERSION;
   return [title(), h('div', { class: 'home' }, h('p', { class: 'lead' }, 'You died, a bit. Your soul is tied to your body, and the house has a ghost that only the soul can see. Finish three rituals, then the last one, and get put back together.'), err(),
     seg('How fast is the ghost?', Object.entries(R.LEVELS).map(([v, l]) => [v, l.name]), S.level, v => { S.level = v; store.set('level', v); }), h('div', { class: 'odds' }, h('p', { class: 'small' }, 'Each turn it rolls this die and moves that many steps:'), h('div', { class: 'dice', role: 'img', 'aria-label': rolls(S.level), svg: dice(S.level) })),
-    go ? h('div', { class: 'stack' }, btn(`Carry on practising (turn ${old.turn})`, () => solo(old), 'go'), btn('Practise in a new house', begin)) : btn('Practise on this phone, playing both', begin, online ? 'no' : 'go'),
+    go ? h('div', { class: 'stack' }, btn(`Carry on practising (turn ${old.turn})`, () => solo(old), 'go'), btn('Practise in a new house', begin)) : btn('Practise on this phone, playing both', begin, online ? 'no' : 'go'), btn(S.pick ? 'Rituals: ' + PICKS.map(([q]) => S.pick[q]).filter(Boolean).map(nameOfRitual).join(', ') : 'Choose the rituals to practise', () => sheet('pick'), 'no slim'),
     online ? h('div', { class: 'stack' }, h('h2', null, 'Play on two phones'), nick(), seg('You play', [['body', 'The body'], ['soul', 'The soul']], S.role, v => { S.role = v; store.set('role', v); }), btn(working ? 'Unlocking…' : 'Open a house', open, 'go', { disabled: working || !S.uid }),
       h('div', null, h('label', { for: 'code' }, 'Got a code?'), h('div', { class: 'row' }, h('input', { type: 'text', id: 'code', maxlength: 4, autocapitalize: 'characters', autocomplete: 'off', placeholder: '4 letters', value: S.codeIn, oninput: e => { S.codeIn = e.target.value; }, onkeydown: e => { if (e.key === 'Enter') find(); } }), btn('Join', find, 'no', { disabled: working || !S.uid })))) : null,
     btn('How to play', () => sheet('rules')))];
@@ -271,10 +272,19 @@ let draft = ''; function noteSheet() {
   return [h('h2', null, 'Playtest note'), h('p', null, `Saved with turn ${S.G.turn} and every move so far, so there’s no need to describe the board.`), box, h('div', { class: 'two' }, btn('Back', () => $('dlg').close()), btn('Save', () => { if (!draft.trim()) return box.focus(); jot(draft); draft = ''; $('dlg').close(); toast('Note saved.'); }, 'go')),
     old.length ? h('div', { class: 'olds' }, h('h3', null, plural(old.length, 'note')), old.slice(-8).reverse().map(n => h('p', null, h('b', null, `Turn ${n.turn}: `), n.text, n.sent ? '' : ' (not sent yet)')), btn('Copy all my notes', copy)) : null];
 }
+// practice games can have the rituals you want
+const PICKS = [['special', 'Special ritual'], ['a', 'Second ritual'], ['b', 'Third ritual'], ['last', 'Last ritual']], nameOfRitual = i => (R.RITUALS[i] || R.LAST[i]).name;
+function pickSheet() {
+  const p = Object.assign({}, S.pick), opt = i => h('option', { value: i }, i ? nameOfRitual(i) : 'Surprise me'), rest = Object.keys(R.KINDS).filter(q => q !== 'special');
+  const boxes = PICKS.map(([q, label]) => { const s = h('select', { id: 'pick-' + q, onchange: e => { p[q] = e.target.value; if (p.a && p.a === p.b) { const o = q === 'a' ? 'b' : 'a'; p[o] = ''; $('pick-' + o).value = ''; } } }, opt(''), q === 'special' ? R.KINDS.special.map(opt) : q === 'last' ? Object.keys(R.LAST).map(opt) : rest.map(g => h('optgroup', { label: R.KIND[g] }, R.KINDS[g].map(opt)))); s.value = p[q] || ''; return h('label', { class: 'pickrow' }, h('span', null, label), s); });
+  const keep = v => { S.pick = v && Object.values(v).some(Boolean) ? v : null; store.set('pick', S.pick); $('dlg').close(); S.where = ''; paint(); };
+  return [h('h2', null, 'Choose the rituals'), h('p', null, 'For practice games on this phone. Choosing the golem’s heart always gives you a house with a golem.'), boxes, btn('Use these', () => keep(p), 'go'), btn('Surprise me with everything', () => keep(null))];
+}
 function sheet(which) {
   const d = $('dlg'), b = t => h('b', null, t), p = (...t) => h('p', null, t), close = t => btn(t, () => d.close(), 'go'); if (which === 'rites' && !S.G) return;
-  d.setAttribute('aria-label', which === 'note' ? 'Playtest note' : which === 'rites' ? 'Rituals' : which === 'rules' ? 'How to play' : 'Menu');
-  d.replaceChildren(h('div', { class: 'sheet' }, which === 'rites' ? [h('h2', null, S.G.last ? 'The last ritual' : 'Tonight’s rituals'), S.G.last ? null : p('Do these three in any order. Then you’ll learn the last one, which happens in the crypt.'), (S.G.last ? [S.G.last] : S.G.rituals).map(rite), close(S.G.turn === 1 ? 'Go in' : 'Back to the house')]
+  d.setAttribute('aria-label', which === 'note' ? 'Playtest note' : which === 'rites' ? 'Rituals' : which === 'rules' ? 'How to play' : which === 'pick' ? 'Choose the rituals' : 'Menu');
+  d.replaceChildren(h('div', { class: 'sheet' }, which === 'rites' ? [h('h2', null, S.G.last ? 'The last ritual' : 'Tonight’s rituals'), S.G.last ? null : p('Do these three in any order. Then you’ll learn the last one, which happens in the crypt.'), (S.G.last ? [S.G.last] : S.G.rituals).map(rite), S.G.golem && !S.G.golem.stone ? h('div', { class: 'rite' }, h('img', { src: 'img/golem.webp', alt: '', style: 'object-fit:cover' }), h('div', null, h('h3', null, 'There’s a golem about'), p('It goes round the corridors that make a loop, and nobody gets past it on foot, not even the ghost. It won’t hurt you, but don’t get caught between them.'))) : null, close(S.G.turn === 1 ? 'Go in' : 'Back to the house')]
+    : which === 'pick' ? pickSheet()
     : which === 'note' ? noteSheet()
     : which === 'rules' ? [h('h2', null, 'How to play'), h('div', { class: 'rules' },
       p(`You’re one person in two pieces, tied together by a tether ${R.TETHER} squares long. You share ${R.ACTIONS} actions a turn, in any order. Everything costs 1 action, plus any matches or ectoplasm it needs. Talk all you like.`), p(b('Tapping. '), 'Tap a square or a door to walk there. Tap a thing to see what it does. You can mark any square for the other player, for free. When you’re beside something you can use, like a door, its button appears.'),
@@ -285,6 +295,7 @@ function sheet(which) {
       p(b('Rattling. '), `The soul can go inside furniture, or a picture or vase in a corridor, where the ghost can’t touch it. From in there, ${R.RATTLE} ectoplasm rattles it. The ghost goes for the noise if it’s nearer than the body. If they’re level, it goes for the body. The noise ends when the ghost reaches it, or after ${R.LURE} of its turns.`),
       p(b('Carrying. '), 'Picking up and putting down cost 1 action each. Everything you carry gets in your way somehow, and you’re told how before you pick it up.'),
   p(b('The crypt '), 'is long, with a coffin and an urn at the far end. Rattle those and the ghost goes in deep enough for you to slip past.'),
+      p(b('The golem '), `lives in houses with a long loop of corridors. It goes round it ${R.TRUDGE} squares a turn, after the ghost, and arrows show where it’s going. Neither the body nor the ghost can get past it, and it turns round if something’s in its way.`),
       p(b('Haunted rooms '), 'are full of haze that only the body can see, so warn the soul. When either of you walks into one, it wakes. Half the time the ghost starts its next turn in there, and only the soul can see it forming. Finishing a ritual haunts 2 more rooms.')), close('Got it')]
     : [h('h2', null, S.local ? 'Practice' : 'House ' + S.room), btn('How to play', () => sheet('rules')), btn('Playtest notes', () => sheet('note')), btn('Sound: ' + (Sound.on ? 'on' : 'off'), () => { Sound.on = !Sound.on; store.set('sound', Sound.on); Sound.play('die'); sheet('menu'); }), btn('Give up and start a new house', () => restart(false)), S.local ? null : btn('New house, swapping roles', () => restart(true)), btn(S.local ? 'Go to the start page' : 'Leave this game', leave), close('Back to the house')]));
   if (!d.open) d.showModal(); d.scrollTop = 0; const f = d.querySelector('.go'); if (f && which === 'rites') f.focus({ preventScroll: true });
