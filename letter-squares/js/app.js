@@ -33,8 +33,10 @@ let listeners = [], stage = '';
 const roomRef = p => db.ref(ROOT + 'rooms/' + S.room + (p ? '/' + p : ''));
 const cleanName = v => String(v || '').trim().slice(0, 16);
 const nameOf = id => (S.P[id] && S.P[id].name) || 'Someone';
-const people = () => Object.keys(S.P).filter(id => !S.P[id].left).sort((a, b) => (S.P[a].joinedAt || 0) - (S.P[b].joinedAt || 0));
-const joined = () => !!S.P[S.uid] && !S.P[S.uid].left;
+// The host can remove people from the lobby. G.removed holds the joinedAt of the visit that was ended, so joining again undoes it.
+const removed = id => !!S.P[id] && !!S.G && (S.G.removed || {})[id] === (S.P[id].joinedAt || 0);
+const people = () => Object.keys(S.P).filter(id => !S.P[id].left && !removed(id)).sort((a, b) => (S.P[a].joinedAt || 0) - (S.P[b].joinedAt || 0));
+const joined = () => !!S.P[S.uid] && !S.P[S.uid].left && !removed(S.uid);
 const isHost = () => !!S.G && S.G.hostId === S.uid;
 const here = id => !!S.P[id] && !S.P[id].left && !(S.G.out || {})[id];
 const active = () => S.G.order.filter(here);
@@ -101,7 +103,8 @@ async function joinRoom(code) {
   try {
     if (!(await db.ref(ROOT + 'rooms/' + code + '/meta').get()).exists()) toast('There\'s no room called ' + code + '.');
     else {
-      const ref = db.ref(ROOT + 'rooms/' + code + '/players/' + S.uid), mine = (await ref.get()).val();
+      const ref = db.ref(ROOT + 'rooms/' + code + '/players/' + S.uid), mine = (await ref.get()).val(), g = (await db.ref(ROOT + 'rooms/' + code + '/game').get()).val();
+      if (mine && g && (JSON.parse(g.json).removed || {})[S.uid] === (mine.joinedAt || 0)) mine.joinedAt = Date.now();      // removed by the host, and now back
       await ref.set(Object.assign({ joinedAt: Date.now() }, mine || {}, { name: S.nick, left: null, online: true }));
       watch(code);
     }
@@ -110,6 +113,10 @@ async function joinRoom(code) {
 }
 
 /* ---------- Play ---------- */
+function remove(id) {
+  if (S.P[id].online !== false && !confirm('Remove ' + nameOf(id) + '? They can join again with the code.')) return;
+  writeGame({ removed: Object.assign({}, S.G.removed, { [id]: S.P[id].joinedAt || 0 }) });
+}
 function start() {
   const ids = people().slice(0, Q.MAX), games = (S.G.games || 0) + 1;
   if (ids.length < Q.MIN) return toast('You need at least 2 players.');
@@ -193,14 +200,14 @@ async function share(e) {
   const url = location.origin + location.pathname + '#' + S.room, b = e.currentTarget;
   try { if (navigator.share) await navigator.share({ title: '25 Letter Squares', text: 'Play 25 Letter Squares with me. Room ' + S.room, url }); else { await navigator.clipboard.writeText(url); b.textContent = 'Link copied'; } } catch (x) { if (x.name !== 'AbortError') b.textContent = url; }
 }
-const nameList = () => h('ul', { class: 'names' }, people().map(id => h('li', { class: S.P[id].online === false && 'away' }, nameOf(id), id === S.G.hostId && ' (host)', S.P[id].online === false && ' (away)')));
+const nameList = () => h('ul', { class: 'names' }, people().map(id => h('li', { class: S.P[id].online === false && 'away' }, nameOf(id), id === S.G.hostId && ' (host)', S.P[id].online === false && ' (away)', isHost() && id !== S.uid && h('button', { type: 'button', class: 'rm', 'aria-label': 'Remove ' + nameOf(id), onclick: () => remove(id), text: '×' }))));
 const joinBox = t => h('div', { class: 'box' }, h('p', { text: t }), nameField(), h('button', { class: 'btn', style: 'margin-top:12px', onclick: () => joinRoom(S.room), text: 'Join' }));
 function vLobby() {
   const G = S.G, n = people().length, opt = (v, t) => h('button', { 'aria-pressed': String(G.ownOn === v), 'data-own': String(v), onclick: () => { store.set('ownOn', v); writeGame({ ownOn: v }); }, text: t }),
     see = (v, t) => h('button', { 'aria-pressed': String(!!G.peek === v), 'data-peek': String(v), onclick: () => { store.set('peek', v); writeGame({ peek: v }); }, text: t });
   return [h('div', { class: 'box' }, h('h2', { text: 'Room code' }), h('p', { class: 'roomcode', text: S.room }), h('button', { class: 'btn ghost', onclick: share, text: 'Share the link' }),
       h('h3', { text: 'Players' }), nameList()),
-    !joined() ? joinBox('Add your name to play.') : h('div', { class: 'box' },
+    !joined() ? joinBox(removed(S.uid) ? 'The host removed you from the lobby. You can join again.' : 'Add your name to play.') : h('div', { class: 'box' },
       isHost() ? [h('h2', { text: 'Leftover letters' }), h('p', { class: 'soft', text: 'When 25 doesn\'t divide evenly between you, who picks the rest?' }), h('div', { class: 'seg' }, opt(true, 'Everyone picks their own'), opt(false, 'Keep calling them')),
         h('h2', { style: 'margin-top:20px', text: 'Other players\' grids' }), h('div', { class: 'seg' }, see(false, 'Hidden until the end'), see(true, 'Visible during play'))] : h('p', { text: 'Waiting for ' + nameOf(G.hostId) + ' to start.' }),
       h('p', { style: 'margin:12px 0', 'data-role': 'split', text: n < 2 ? 'You need at least 2 players.' : shareText(Math.min(n, Q.MAX), G.ownOn) + (G.peek ? ' You can see each other\'s grids as you play.' : ' Grids stay hidden until the end.') }),

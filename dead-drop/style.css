@@ -69,3 +69,6 @@ input,textarea{width:100%;font:inherit;font-size:19px;color:var(--ink);backgroun
 dialog{border:0;background:var(--sand);color:var(--ink);max-width:480px;width:calc(100% - 24px);max-height:88svh;padding:18px;overflow:auto}dialog::backdrop{background:#000a}dialog ol,dialog ul{padding-left:22px}dialog li{margin-bottom:5px}dialog a{color:var(--red)}
 #toast{position:fixed;left:12px;right:12px;bottom:76px;max-width:496px;margin:auto;background:var(--ink);color:#fff;padding:13px 16px;z-index:10}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* The host's button for removing someone from the lobby. The tap area is bigger than the cross. */
+.rm{position:relative;border:0;background:none;color:inherit;font:inherit;font-size:1.25em;line-height:1;min-height:0;width:auto;padding:0 2px 0 8px;cursor:pointer}.rm::after{content:"";position:absolute;inset:-12px -12px -12px -2px}

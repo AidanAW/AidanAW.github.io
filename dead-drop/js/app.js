@@ -37,8 +37,10 @@ let listeners = [], stage = '';
 const ref = p => db.ref(ROOT + p), roomRef = p => ref('rooms/' + S.room + (p ? '/' + p : ''));
 const cleanName = v => String(v || '').trim().slice(0, 14);
 const nameOf = id => (S.G && S.G.names && S.G.names[id]) || (S.P[id] && S.P[id].name) || 'Someone';
-const people = () => Object.keys(S.P).filter(id => !S.P[id].left).sort((a, b) => (S.P[a].joinedAt || 0) - (S.P[b].joinedAt || 0));
-const joined = () => !!S.P[S.uid] && !S.P[S.uid].left, isHost = () => !!S.uid && S.hostId === S.uid;
+// The host can remove people from the lobby. G.removed holds the joinedAt of the visit that was ended, so joining again undoes it.
+const removed = id => !!S.P[id] && !!S.G && (S.G.removed || {})[id] === (S.P[id].joinedAt || 0);
+const people = () => Object.keys(S.P).filter(id => !S.P[id].left && !removed(id)).sort((a, b) => (S.P[a].joinedAt || 0) - (S.P[b].joinedAt || 0));
+const joined = () => !!S.P[S.uid] && !S.P[S.uid].left && !removed(S.uid), isHost = () => !!S.uid && S.hostId === S.uid;
 const gid = () => S.G && S.G.gid;
 const me = () => (S.secret.gid === gid() ? S.secret : {}), box = () => (S.box.gid === gid() ? S.box : { gid: gid() });
 const inGame = () => !!S.G && (S.G.order || []).includes(S.uid), others = () => S.G.order.filter(u => u !== S.uid);
@@ -110,7 +112,8 @@ async function joinRoom(code) {
   try {
     if (!(await ref('rooms/' + code + '/meta').get()).exists()) toast('There\'s no room called ' + code + '.');
     else {
-      const r = ref('rooms/' + code + '/players/' + S.uid), mine = (await r.get()).val();
+      const r = ref('rooms/' + code + '/players/' + S.uid), mine = (await r.get()).val(), g = (await ref('rooms/' + code + '/game').get()).val();
+      if (mine && g && (JSON.parse(g.json).removed || {})[S.uid] === (mine.joinedAt || 0)) mine.joinedAt = Date.now();      // removed by the host, and now back
       await r.set(Object.assign({ joinedAt: Date.now() }, mine || {}, { name: S.nick, left: null, online: true }));
       await watch(code);
     }
@@ -128,6 +131,10 @@ async function publish(patch) {
 let again = 0;
 function resend() { const room = S.room; clearTimeout(again); again = setTimeout(async () => { if (S.room !== room || !S.G) return; const v = await roomRef('game').get().then(x => x.val()).catch(() => null); if (v && v.rev < S.rev && !saving && S.room === room) roomRef('game').set({ rev: S.rev, json: JSON.stringify(S.G) }).catch(fail); }, 1500); }
 const boxOf = u => { const b = parse(S.boxes[u]); return b.gid === gid() ? b : {}; };
+function remove(id) {
+  if (S.P[id].online !== false && !confirm('Remove ' + nameOf(id) + '? They can join again with the code.')) return;
+  publish({ removed: Object.assign({}, S.G.removed, { [id]: S.P[id].joinedAt || 0 }) }).catch(fail);
+}
 async function start() {
   const order = people().slice(0, SEATS);
   if (order.length < SEATS || saving || !isHost()) return;
@@ -241,8 +248,8 @@ const joinBox = t => h('div', { class: 'box' }, h('p', { text: t }), nameField()
 function vLobby() {
   const n = people().length;
   return [h('div', { class: 'box' }, h('h2', { text: 'Room code' }), h('p', { class: 'roomcode', text: S.room }), btn('Share the link', share, 'ghost'), h('h3', { text: 'Players' }),
-      h('ul', { class: 'names' }, people().map(id => h('li', { class: S.P[id].online === false && 'away' }, nameOf(id), S.P[id].online === false && ' (away)')))),
-    !joined() ? joinBox('Add your name to play.') : h('div', { class: 'box' },
+      h('ul', { class: 'names' }, people().map(id => h('li', { class: S.P[id].online === false && 'away' }, nameOf(id), S.P[id].online === false && ' (away)', isHost() && id !== S.uid && h('button', { type: 'button', class: 'rm', 'aria-label': 'Remove ' + nameOf(id), onclick: () => remove(id), text: '×' }))))),
+    !joined() ? joinBox(removed(S.uid) ? 'The host removed you from the lobby. You can join again.' : 'Add your name to play.') : h('div', { class: 'box' },
       h('p', { 'data-role': 'need', text: n < SEATS ? 'You need exactly 4 players. ' + (SEATS - n) + ' more to go.' : n > SEATS ? 'Only the first 4 people to join will play.' : 'All four of you are here.' }),
       isHost() ? btn('Begin the operation', start, '', n < SEATS) : h('p', { text: 'Waiting for ' + nameOf(S.hostId) + ' to start.' })),
     h('div', { class: 'box paper' }, h('h2', { text: 'How to play' }), rules())];

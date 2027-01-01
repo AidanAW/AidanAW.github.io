@@ -139,3 +139,6 @@ textarea{resize:vertical;min-height:84px}
 .places{padding:4px 14px 12px;border-top:1px solid var(--line)}.places p{margin:8px 0}
 .places ol{list-style:none;margin:0;padding:0;font-size:17px}.places li{display:grid;grid-template-columns:2.4em 1fr auto;gap:4px 8px;padding:7px 0;border-top:1px solid var(--line)}.places li b{color:var(--accent)}
 .thead,.pname{font-family:var(--verse)}.prize.big{border:3px solid var(--gold);outline:1.5px solid var(--ink);margin:2px 2px 16px}
+
+/* The host's button for removing someone from the lobby. The tap area is bigger than the cross. */
+.rm{position:relative;border:0;background:none;color:inherit;font:inherit;font-size:1.25em;line-height:1;min-height:0;width:auto;padding:0 2px 0 8px;cursor:pointer}.rm::after{content:"";position:absolute;inset:-12px -12px -12px -2px}

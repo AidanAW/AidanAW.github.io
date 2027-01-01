@@ -36,8 +36,10 @@ let listeners = [], stage = '';
 const roomRef = p => db.ref(ROOT + 'rooms/' + S.room + (p ? '/' + p : ''));
 const cleanName = v => String(v || '').trim().slice(0, 14);
 const nameOf = id => (S.P[id] && S.P[id].name) || (S.G && S.G.names && S.G.names[id]) || 'Someone';
-const people = () => Object.keys(S.P).filter(id => !S.P[id].left).sort((a, b) => (S.P[a].joinedAt || 0) - (S.P[b].joinedAt || 0));
-const joined = () => !!S.P[S.uid] && !S.P[S.uid].left;
+// The host can remove people from the lobby. G.removed holds the joinedAt of the visit that was ended, so joining again undoes it.
+const removed = id => !!S.P[id] && !!S.G && (S.G.removed || {})[id] === (S.P[id].joinedAt || 0);
+const people = () => Object.keys(S.P).filter(id => !S.P[id].left && !removed(id)).sort((a, b) => (S.P[a].joinedAt || 0) - (S.P[b].joinedAt || 0));
+const joined = () => !!S.P[S.uid] && !S.P[S.uid].left && !removed(S.uid);
 const isHost = () => !!S.G && S.G.hostId === S.uid;
 const here = id => !!S.P[id] && !S.P[id].left && !(S.G.out || {})[id];
 const active = () => S.G.order.filter(here);
@@ -110,7 +112,8 @@ async function joinRoom(code) {
   try {
     if (!(await db.ref(ROOT + 'rooms/' + code + '/meta').get()).exists()) toast('There\'s no room called ' + code + '.');
     else {
-      const ref = db.ref(ROOT + 'rooms/' + code + '/players/' + S.uid), mine = (await ref.get()).val();
+      const ref = db.ref(ROOT + 'rooms/' + code + '/players/' + S.uid), mine = (await ref.get()).val(), g = (await db.ref(ROOT + 'rooms/' + code + '/game').get()).val();
+      if (mine && g && (JSON.parse(g.json).removed || {})[S.uid] === (mine.joinedAt || 0)) mine.joinedAt = Date.now();      // removed by the host, and now back
       await ref.set(Object.assign({ joinedAt: Date.now() }, mine || {}, { name: S.nick, left: null, online: true }));
       watch(code);
     }
@@ -119,6 +122,10 @@ async function joinRoom(code) {
 }
 
 /* ---------- Play ---------- */
+function remove(id) {
+  if (S.P[id].online !== false && !confirm('Remove ' + nameOf(id) + '? They can join again with the code.')) return;
+  writeGame({ removed: Object.assign({}, S.G.removed, { [id]: S.P[id].joinedAt || 0 }) });
+}
 const SPARE = 6;           // extra cards, in case a round has to be scrapped
 async function start() {
   const order = people().slice(0, R.MAX); if (order.length < R.MIN) return toast('You need at least 2 players.');
@@ -231,8 +238,8 @@ const joinBox = t => h('section', { class: 'box' }, h('p', { text: t }), nameFie
 function vLobby() {
   const G = S.G, n = people().length, rounds = Math.min(D.deck.length, Math.min(n, R.MAX) * G.each);
   return [h('section', { class: 'box' }, h('h2', { text: 'Room code' }), h('p', { class: 'roomcode', text: S.room }), btn('Share the link', share, 'ghost'),
-      h('h2', { class: 'gap', text: 'Players' }), h('ul', { class: 'names' }, people().map(id => h('li', { class: S.P[id].online === false && 'away' }, nameOf(id), id === G.hostId && ' (host)', S.P[id].online === false && ' (away)')))),
-    !joined() ? joinBox('Add your name to play.') : h('section', { class: 'box' },
+      h('h2', { class: 'gap', text: 'Players' }), h('ul', { class: 'names' }, people().map(id => h('li', { class: S.P[id].online === false && 'away' }, nameOf(id), id === G.hostId && ' (host)', S.P[id].online === false && ' (away)', isHost() && id !== S.uid && h('button', { type: 'button', class: 'rm', 'aria-label': 'Remove ' + nameOf(id), onclick: () => remove(id), text: '×' }))))),
+    !joined() ? joinBox(removed(S.uid) ? 'The host removed you from the lobby. You can join again.' : 'Add your name to play.') : h('section', { class: 'box' },
       isHost() ? [h('h2', { id: 'eachL', text: 'Turns to start, each' }), h('div', { class: 'pick five', role: 'group', 'aria-labelledby': 'eachL' }, [1, 2, 3, 4, 5].map(v => h('button', { type: 'button', 'aria-pressed': String(G.each === v), 'data-each': v, onclick: () => { store.set('each', v); writeGame({ each: v }); }, text: v })))] : h('p', { text: 'Waiting for ' + nameOf(G.hostId) + ' to start.' }),
       h('p', { 'data-role': 'rounds', text: n < 2 ? 'You need at least 2 players.' : count(rounds, 'round') + ' with ' + count(Math.min(n, R.MAX), 'player') + '. The host can end it sooner.' }),
       n > R.MAX && h('p', { text: 'Only the first ' + R.MAX + ' people to join will play.' }),
