@@ -1,4 +1,4 @@
-// Patently False on phones: rooms, syncing and screens. Rules live in rules.js, practice opponents in bots.js.
+// Patently False on phones: rooms, syncing and screens. The rules live in rules.js.
 //
 // Firebase Realtime Database, under patently/:
 //   rooms/CODE/meta          { made, by }
@@ -6,15 +6,15 @@
 //   rooms/CODE/players/UID   { name, joinedAt, online, left, key, doubt }  doubt: joining a challenge. key says which round it's for.
 //   played/CARD              when a card was last revealed, so new games pick fresh ones
 //   log/ID                   { json }  each round's claims and result, without names, for tuning
-//   notes/ID                 playtest notes
+//   notes/ID                 { text, name, at, room, gid, card, phase }  notes for Claude
 //
 // G: { phase: lobby|claim|join|place|reveal|end, hostId, each, rounds, round, cards, ci, order, turn, claims: [{w,s,by}], challenger, doubters, start, delta, scores, done: [[card, year]], tally, out, names }
 (function () {
 const R = window.Patent, D = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(window.PATENTS), c => c.charCodeAt(0)))), CARD = {};
-[...D.deck, ...D.practice].forEach(c => { CARD[c.n] = c; });
+D.deck.forEach(c => { CARD[c.n] = c; });
 const ROOT = 'patently/', $ = id => document.getElementById(id), app = $('app'), dlg = $('dlg');
-const net = typeof firebase !== 'undefined' && !!window.FIREBASE_CONFIG;
-let db = null; if (net) { firebase.initializeApp(window.FIREBASE_CONFIG); db = firebase.database(); }
+firebase.initializeApp(window.FIREBASE_CONFIG);
+const db = firebase.database();
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('patently.' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('patently.' + k, JSON.stringify(v)); } catch {} },
@@ -31,7 +31,7 @@ function h(tag, props, ...kids) {
 }
 
 /* ---------- State ---------- */
-const S = { uid: null, ready: !net, online: true, room: '', local: false, G: null, rev: 0, P: {}, played: {}, nick: store.get('name', ''), codeIn: '', busy: false, w: null, s: null, start: null, notice: '' };
+const S = { uid: null, ready: false, online: true, room: '', G: null, rev: 0, P: {}, played: {}, nick: store.get('name', ''), codeIn: '', busy: false, w: null, s: null, start: null, notice: '' };
 let listeners = [], stage = '';
 const roomRef = p => db.ref(ROOT + 'rooms/' + S.room + (p ? '/' + p : ''));
 const cleanName = v => String(v || '').trim().slice(0, 14);
@@ -61,12 +61,10 @@ function fail(e) {
 // Two phones can try to move the game on at once. The rules accept one, and the other can be ignored (quiet).
 function writeGame(patch, quiet) {
   const G = JSON.parse(JSON.stringify(Object.assign({}, S.G, patch)));
-  if (S.local) { S.G = G; S.rev++; setTimeout(paint, 0); return Promise.resolve(); }
   return roomRef('game').set({ rev: S.rev + 1, json: JSON.stringify(G) }).catch(quiet ? () => {} : fail);
 }
 function savePlayer(id, patch) {
   const p = Object.assign({ name: cleanName(S.nick), joinedAt: Date.now(), online: true }, S.P[id] || {}, patch);
-  if (S.local) { S.P[id] = p; setTimeout(paint, 0); return; }
   return roomRef('players/' + id).set(p).catch(fail);
 }
 
@@ -84,9 +82,8 @@ function watch(code) {
   });
 }
 function leave() {
-  if (!S.local && joined()) roomRef('players/' + S.uid).update({ left: true, online: false });
-  listeners.forEach(f => f()); listeners = []; clearTimeout(botTimer);
-  if (S.local) { S.uid = S.realUid; S.local = false; } else store.set('room', '');
+  if (joined()) roomRef('players/' + S.uid).update({ left: true, online: false });
+  listeners.forEach(f => f()); listeners = []; store.set('room', '');
   Object.assign(S, { room: '', G: null, P: {}, rev: 0, codeIn: '' });
   try { history.replaceState(null, '', location.pathname); } catch {}
   if (dlg.open) dlg.close(); paint();
@@ -121,13 +118,13 @@ async function joinRoom(code) {
   S.busy = false; paint();
 }
 
-/* ---------- Play. Every action takes the player it's for, because practice opponents use them too. ---------- */
+/* ---------- Play ---------- */
 const SPARE = 6;           // extra cards, in case a round has to be scrapped
 async function start() {
   const order = people().slice(0, R.MAX); if (order.length < R.MIN) return toast('You need at least 2 players.');
-  const pool = S.local ? D.practice : D.deck, rounds = S.local ? pool.length : Math.min(pool.length, order.length * S.G.each);
-  let played = {}; if (!S.local) try { played = (await db.ref(ROOT + 'played').get()).val() || {}; } catch {}
-  const cards = S.local ? pool.map(c => c.n) : R.deal(pool, rounds + SPARE, played);
+  const pool = D.deck, rounds = Math.min(pool.length, order.length * S.G.each);
+  let played = {}; try { played = (await db.ref(ROOT + 'played').get()).val() || {}; } catch {}
+  const cards = R.deal(pool, rounds + SPARE, played);
   const first = (S.G.games || 0) % order.length, turn = order.slice(first).concat(order.slice(0, first));
   const zero = () => Object.fromEntries(turn.map(id => [id, 0])), names = Object.fromEntries(turn.map(id => [id, nameOf(id)]));
   writeGame({ phase: 'claim', gid: 'g' + Date.now().toString(36), games: (S.G.games || 0) + 1, order: turn, rounds, round: 1, cards, ci: 0, turn: turn[0], claims: [], scores: zero(), tally: {}, done: [], out: null, names, challenger: null, doubters: null, delta: null, start: null });
@@ -154,12 +151,12 @@ const join = (id, doubt) => { if (S.G.phase === 'join' && !decided(id)) savePlay
 // Once everyone has chosen, the first phone to notice records it. The challenger's goes first.
 let closing;
 function maybeClose() {
-  const G = S.G; if (!G || G.phase !== 'join' || !(S.local || joined()) || undecided().length) return;
+  const G = S.G; if (!G || G.phase !== 'join' || !joined() || undecided().length) return;
   clearTimeout(closing);
   closing = setTimeout(() => {
     if (!S.G || S.G.phase !== 'join' || undecided().length) return;
     writeGame({ phase: 'place', doubters: [S.G.challenger].concat(active().filter(id => id !== S.G.challenger && id !== claim().by && S.P[id].doubt)) }, true);
-  }, S.local || G.challenger === S.uid ? 250 : 1500);
+  }, G.challenger === S.uid ? 250 : 1500);
 }
 function place(id, start) {
   const G = S.G, c = claim(); if (G.phase !== 'place' || c.by !== id) return;
@@ -168,7 +165,6 @@ function place(id, start) {
   const mark = (x, a, b, win) => { const t = tally[x] = tally[x] || { c: 0, cw: 0, d: 0, dw: 0 }; t[a]++; if (win) t[b]++; };
   mark(id, 'c', 'cw', upheld); G.doubters.forEach(x => mark(x, 'd', 'dw', !upheld));
   writeGame({ phase: 'reveal', start, delta, scores, tally, done: G.done.concat([[card.n, card.y]]) }).then(() => {
-    if (S.local) return;
     db.ref(ROOT + 'played/' + card.n).set(Date.now()).catch(() => {});
     db.ref(ROOT + 'log/r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)).set({ at: Date.now(), json: JSON.stringify({ card: card.n, players: active().length, claims: G.claims.map(x => [R.WINDOWS[x.w], x.s, G.order.indexOf(x.by)]), doubters: G.doubters.length, start, upheld, gid: G.gid }) }).catch(() => {});
   });
@@ -186,40 +182,23 @@ function without(id) {
   writeGame(Object.assign({ out }, G.phase === 'claim' && G.turn === id ? { turn: R.after(G.order, id, still) } : {}));
 }
 
-/* ---------- Practice: you against two simple opponents, on this phone only ---------- */
-let botTimer, botKey = '', minds = {};
-function practice() {
-  S.realUid = S.uid; S.local = true; S.uid = 'me'; S.rev = 0; minds = {}; botKey = '';
-  S.P = { me: { name: cleanName(S.nick) || 'You', joinedAt: 1 }, hugo: { name: 'Hugo', joinedAt: 2 }, mabel: { name: 'Mabel', joinedAt: 3 } };
-  S.G = { v: 1, hostId: 'me', phase: 'lobby', each: 1, games: 0 }; start();
-}
-function botsAct() {
-  const G = S.G; if (!S.local || !G) return;
-  const k = [S.rev, G.phase, Object.keys(S.P).filter(decided2).join()].join(); if (k === botKey) return; botKey = k; clearTimeout(botTimer);
-  const mind = id => minds[id + G.ci] = minds[id + G.ci] || Bots.mind(CARD[G.cards[G.ci]].y), c = claim0(), bot = id => id === 'hugo' || id === 'mabel';
-  const go = (ms, f) => { botTimer = setTimeout(() => { if (S.local && S.G) f(); }, window.FAST ? 5 : ms); };
-  if (G.phase === 'claim' && bot(G.turn)) go(1700, () => { const b = Bots.turn(mind(G.turn), c); b ? makeClaim(G.turn, b.w, b.s) : challenge(G.turn); });
-  else if (G.phase === 'join') { const id = undecided().find(bot); if (id) go(900, () => join(id, Bots.doubt(mind(id), c))); }
-  else if (G.phase === 'place' && bot(c.by)) go(1800, () => place(c.by, Bots.place(mind(c.by), c.w)));
-}
-const decided2 = id => S.G.phase === 'join' && decided(id), claim0 = () => S.G.claims ? claim() : null;
-
 /* ---------- Pieces ---------- */
 const nameField = () => [h('label', { for: 'nick', text: 'Your name' }), h('input', { id: 'nick', maxlength: 14, autocomplete: 'nickname', value: S.nick, oninput: e => { S.nick = e.target.value; } })];
 const btn = (t, fn, c, off) => h('button', { type: 'button', class: 'btn ' + (c || ''), onclick: fn, disabled: off, text: t });
 const rules = () => h('ol', null,
-  h('li', { text: 'Everyone sees a real US patent and one line from it. When was it granted?' }),
+  h('li', { text: 'Everyone sees a real US patent and what it does. When was it granted?' }),
   h('li', { text: 'In turn, claim how closely you can date it, and for what stake: “within 50 years, for 2”.' }),
   h('li', { text: 'The next player must beat that claim or say “Prove it!”. To beat it, raise the stake, or narrow the window. When you narrow, the stake can drop by 1 at most.' }),
   h('li', { text: 'Once a claim is challenged, everyone else secretly chooses whether to doubt it too.' }),
   h('li', { text: 'The claimant then places their window of years. Right, and every doubter pays them the stake. Wrong, and they pay every doubter.' }),
   h('li', { text: 'Everyone starts at 0, and you can go below it. Most points after the last round wins.' }));
-const sheet = (card, q) => h('section', { class: 'card' }, h('h1', { text: card.t }), h('blockquote', { text: '“' + card.q + '”' }), q && h('p', { class: 'ask', text: 'When was this US patent granted?' }));
+// While people are guessing (q), the card is in our words only: the patent's own style could give away its era
+const sheet = (card, q) => h('section', { class: 'card' }, h('h1', { text: card.t }), h('p', { class: 'what', text: card.d }), !q && h('p', { class: 'from', text: 'In the patent’s own words' }), !q && h('blockquote', { text: '“' + card.q + '”' }), q && h('p', { class: 'ask', text: 'When was this US patent granted?' }));
 const trail = () => S.G.claims.length > 1 && h('ol', { class: 'trail', 'aria-label': 'Claims so far' }, S.G.claims.slice(0, -1).map(c => h('li', { text: nameOf(c.by) + ': ' + (R.WINDOWS[c.w] === 1 ? '1 year' : R.WINDOWS[c.w] + ' years') + ' for ' + c.s })));
 const said = c => h('p', { class: 'claim' }, h('span', { text: c.by === S.uid ? 'You claim ' : nameOf(c.by) + ' claims ' }), h('b', { text: years(c.w) }), ' for a stake of ', h('b', { text: c.s }));
 const known = () => S.G.done.length > 0 && h('section', { class: 'known' }, h('h2', { text: 'Granted so far' }), h('ol', null, S.G.done.slice().sort((a, b) => a[1] - b[1]).map(([n, y]) => h('li', null, h('b', { text: y }), h('span', { text: CARD[n].t })))));
 const table = deltas => h('table', { class: 'scores' }, h('tbody', null, S.G.order.slice().sort((a, b) => S.G.scores[b] - S.G.scores[a]).map(id => h('tr', { class: !here(id) && 'gone' }, h('th', { scope: 'row', text: id === S.uid ? 'You' : nameOf(id) }), deltas && h('td', { text: id in S.G.delta ? signed(S.G.delta[id]) : '–' }), h('td', null, h('b', { text: signed(S.G.scores[id]) }))))));
-const gone = ids => !S.local && ids.filter(id => id && id !== S.uid && S.P[id] && S.P[id].online === false).map(id => h('button', { type: 'button', class: 'link', onclick: () => without(id), text: nameOf(id) + ' has dropped out. Carry on without them' }));
+const gone = ids => ids.filter(id => id && id !== S.uid && S.P[id] && S.P[id].online === false).map(id => h('button', { type: 'button', class: 'link', onclick: () => without(id), text: nameOf(id) + ' has dropped out. Carry on without them' }));
 const wait = t => h('p', { class: 'wait', text: t });
 
 // A strip of years with the claimed window on it, zoomed to fit the window and the true date
@@ -239,10 +218,9 @@ function vHome() {
   const invited = (location.hash.slice(1).match(/^[A-Za-z]{4}$/) || [''])[0].toUpperCase();
   if (invited && !S.codeIn) S.codeIn = invited;
   return [h('section', { class: 'title' }, h('h1', { text: 'Patently False' }), h('p', { text: 'Real patents, some world-changing, some absurd. How closely can you date them, and who’s bluffing?' })),
-    net && h('section', { class: 'box' }, invited && h('h2', { text: 'Join room ' + invited }), nameField(),
+    h('section', { class: 'box' }, invited && h('h2', { text: 'Join room ' + invited }), nameField(),
       h('form', { class: 'duo', onsubmit: e => { e.preventDefault(); joinRoom(S.codeIn); } }, h('div', null, h('label', { for: 'code', text: 'Room code' }), h('input', { id: 'code', maxlength: 4, autocomplete: 'off', autocapitalize: 'characters', value: S.codeIn, oninput: e => { S.codeIn = e.target.value; } })), h('button', { class: 'btn', disabled: S.busy, text: 'Join' })),
       !invited && btn('Start a new room', hostRoom, 'ghost', S.busy)),
-    h('section', { class: 'box' }, h('h2', { text: 'Practise on your own' }), h('p', { text: 'Four rounds against two simple opponents. The practice patents are never used in real games.' }), btn('Practise', practice, net ? 'ghost' : '')),
     h('section', { class: 'box' }, h('h2', { text: 'How to play' }), rules())];
 }
 async function share(e) {
@@ -314,7 +292,7 @@ function vEnd() {
   const t = id => (G.tally || {})[id] || { c: 0, cw: 0, d: 0, dw: 0 }, of = (a, b) => b ? a + ' of ' + b : '–';
   return [h('section', { class: 'title' }, h('h1', { text: title })), table(false),
     h('section', { class: 'box' }, h('h2', { text: 'Who knew what they were talking about' }), h('table', { class: 'scores stats' }, h('thead', null, h('tr', null, h('td'), h('th', { scope: 'col', text: 'Claims upheld' }), h('th', { scope: 'col', text: 'Doubts right' }))), h('tbody', null, G.order.map(id => h('tr', null, h('th', { scope: 'row', text: id === S.uid ? 'You' : nameOf(id) }), h('td', { text: of(t(id).cw, t(id).c) }), h('td', { text: of(t(id).dw, t(id).d) })))))),
-    S.local ? h('div', { class: 'acts' }, btn('Done', leave)) : !joined() ? joinBox('Add your name to play the next one.') : isHost() ? h('div', { class: 'acts' }, btn('Play again', start, '', people().length < 2), btn('Back to the lobby', () => writeGame({ phase: 'lobby' }), 'ghost')) : h('p', { class: 'wait', text: 'Waiting for ' + nameOf(G.hostId) + ' to start another.' }),
+    !joined() ? joinBox('Add your name to play the next one.') : isHost() ? h('div', { class: 'acts' }, btn('Play again', start, '', people().length < 2), btn('Back to the lobby', () => writeGame({ phase: 'lobby' }), 'ghost')) : h('p', { class: 'wait', text: 'Waiting for ' + nameOf(G.hostId) + ' to start another.' }),
     known()];
 }
 
@@ -322,16 +300,16 @@ function vEnd() {
 let spoken = '';
 function paint() {
   const G = S.G, live = G && G.phase !== 'lobby' && G.phase !== 'end';
-  const now = [S.room, S.local, G && G.gid, G && G.phase, G && G.ci, live && G.claims.length].join();      // anything half-chosen belongs to one moment
-  if (now !== stage) { const old = stage.split(','), nu = now.split(','); stage = now; S.w = S.s = S.start = null; if (old[3] !== nu[3] || old[4] !== nu[4]) scrollTo(0, 0); }
+  const now = [S.room, G && G.gid, G && G.phase, G && G.ci, live && G.claims.length].join();      // anything half-chosen belongs to one moment
+  if (now !== stage) { const old = stage.split(','), nu = now.split(','); stage = now; S.w = S.s = S.start = null; if (old[2] !== nu[2] || old[3] !== nu[3]) scrollTo(0, 0); }
   $('status').textContent = S.room && !S.online ? 'Reconnecting…' : live ? 'Round ' + G.round + ' of ' + G.rounds + (S.uid in G.scores ? ' · You: ' + signed(G.scores[S.uid]) : '') : '';
   document.body.className = live ? 'live' : '';
-  const view = !S.ready || (S.room && !G) ? [wait(S.notice || 'Connecting…')] : !G ? vHome() : G.phase === 'lobby' ? (S.local ? [] : vLobby()) : G.phase === 'end' ? vEnd() : vRound();
+  const view = !S.ready || (S.room && !G) ? [wait(S.notice || 'Connecting…')] : !G ? vHome() : G.phase === 'lobby' ? vLobby() : G.phase === 'end' ? vEnd() : vRound();
   const f = document.activeElement, k = f && app.contains(f) ? (f.id ? '#' + f.id : ['w', 's', 'd', 'each'].filter(a => f.dataset[a]).map(a => '[data-' + a + '="' + f.dataset[a] + '"]')[0]) : '', at = f && f.type !== 'range' ? f.selectionStart : null;
   app.replaceChildren(...view.flat(4).filter(Boolean));
   if (k && !dlg.open) { const e = app.querySelector(k); if (e) { e.focus({ preventScroll: true }); if (at != null && e.setSelectionRange) e.setSelectionRange(at, at); } }
   const line = live && [...app.querySelectorAll('.claim,.shout,.stamp,.wait')].map(e => e.textContent).join('. '); if (line && line !== spoken) $('live').textContent = spoken = line;
-  maybeClose(); botsAct(); awake(!!live);
+  maybeClose(); awake(!!live);
 }
 // Keep the screen on during a game, so waiting for someone doesn't lock your phone
 let lock = null;
@@ -342,24 +320,39 @@ async function awake(want) {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.G) awake(!/lobby|end/.test(S.G.phase)); });
 
-/* ---------- Menu, with playtest notes for Claude ---------- */
+/* ---------- Notes for Claude, from the button at the foot of every screen ---------- */
+let draft = '';
+function openNote() {
+  const G = S.G, live = G && G.phase !== 'lobby' && G.phase !== 'end', about = live ? CARD[G.cards[G.ci]] : null, send = btn('Save note', save);
+  const note = h('textarea', { id: 'note', maxlength: 1000, rows: 5, 'aria-describedby': 'noteHelp', oninput: e => { draft = e.target.value; } }); note.value = draft;
+  function save() {
+    const text = note.value.trim(); if (!text) { note.focus(); return toast('Write something first.'); }
+    if (!S.uid) return toast('Still connecting. Try again in a moment.');
+    send.disabled = true;
+    db.ref(ROOT + 'notes/n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)).set({ text, name: cleanName(S.nick), at: Date.now(), room: S.room || null, gid: G && G.gid || null, card: about && about.n, phase: G ? G.phase : 'home' })
+      .then(() => { draft = ''; dlg.close(); toast('Note saved. Claude can read it next time you work on the game.'); }, e => { send.disabled = false; fail(e); });
+  }
+  dlg.replaceChildren(h('h2', null, h('label', { for: 'note', text: 'Note for Claude' })), h('p', { id: 'noteHelp', class: 'small left', text: (about ? 'This will be attached to “' + about.t + '”. ' : '') + 'Say what was broken, unclear, unfair or fun. Notes are public, so leave personal details out.' }), note, h('div', { class: 'acts two' }, btn('Cancel', () => dlg.close(), 'ghost'), send));
+  if (!dlg.open) dlg.showModal(); note.focus();
+}
+$('noteBtn').onclick = openNote;
+
+/* ---------- Menu ---------- */
 $('menuBtn').onclick = () => {
-  const G = S.G, live = G && G.phase !== 'lobby' && G.phase !== 'end', note = h('textarea', { id: 'note', maxlength: 1000, rows: 3 }), shut = f => () => { f(); dlg.close(); };
-  const save = () => { const text = note.value.trim(); if (!text) return; if (!net || !(S.realUid || S.uid)) return toast('Notes need a connection first.');
-    db.ref(ROOT + 'notes/n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)).set({ text, name: cleanName(S.nick), at: Date.now(), room: S.room || null, gid: G && G.gid || null }).then(() => { note.value = ''; toast('Note saved.'); }, fail); };
+  const G = S.G, live = G && G.phase !== 'lobby' && G.phase !== 'end', shut = f => () => { f(); dlg.close(); };
   dlg.replaceChildren(...[h('h2', { text: 'How to play' }), rules(), S.room && h('p', { text: 'Room ' + S.room }),
     live && isHost() && G.round < G.rounds && btn('Make this the last round', shut(() => writeGame({ rounds: G.round })), 'ghost'),
-    live && isHost() && btn('Go to the final scores now', () => { if (S.local || G.phase === 'reveal' || confirm('End now? This round won’t count.')) { writeGame({ phase: 'end' }); dlg.close(); } }, 'ghost'),
+    live && isHost() && btn('Go to the final scores now', () => { if (G.phase === 'reveal' || confirm('End now? This round won’t count.')) { writeGame({ phase: 'end' }); dlg.close(); } }, 'ghost'),
     S.room && G && joined() && !isHost() && btn('Take over as host', shut(() => writeGame({ hostId: S.uid })), 'ghost'),
-    S.local ? btn('Stop practising', leave, 'ghost') : S.room && btn('Leave the room', () => { if (confirm('Leave this room? You can come back with the code ' + S.room + '.')) leave(); }, 'ghost'),
-    net && [h('h2', { class: 'gap' }, h('label', { for: 'note', text: 'Note for Claude' })), h('p', { class: 'small left', text: 'Anything broken, unfair or fun. Notes are public, so leave personal details out.' }), note, btn('Save note', save, 'ghost gap'), h('p', { class: 'gap' }, h('a', { href: '/', text: 'Games cupboard' }))],
+    S.room && btn('Leave the room', () => { if (confirm('Leave this room? You can come back with the code ' + S.room + '.')) leave(); }, 'ghost'),
+    btn('Write a note for Claude', openNote, 'ghost'), h('p', { class: 'gap' }, h('a', { href: '/', text: 'Games cupboard' })),
     btn('Close', () => dlg.close(), 'gap')].flat().filter(Boolean));
-  dlg.showModal();
+  dlg.showModal(); dlg.scrollTop = 0;
 };
 
 /* ---------- Boot ---------- */
 paint();
-if (net) firebase.auth().onAuthStateChanged(async u => {
+firebase.auth().onAuthStateChanged(async u => {
   if (!u) return firebase.auth().signInAnonymously().catch(() => { S.notice = 'Couldn\'t connect. Check your internet and reload.'; paint(); });
   if (S.uid) return;
   S.uid = u.uid;
@@ -367,5 +360,5 @@ if (net) firebase.auth().onAuthStateChanged(async u => {
   if (back) try { const mine = (await db.ref(ROOT + 'rooms/' + back + '/players/' + S.uid).get()).val(); if (mine && !mine.left) { S.P = { [S.uid]: mine }; watch(back); } } catch {}
   S.ready = true; paint();
 });
-window.addEventListener('hashchange', () => { if (!S.room && !S.local) paint(); });
+window.addEventListener('hashchange', () => { if (!S.room) paint(); });
 })();

@@ -13,6 +13,6 @@ is('longest auction', longest(null), 21);
 global.window = {}; require('../js/deck.js'); const D = JSON.parse(Buffer.from(window.PATENTS, 'base64').toString()), k = id => D.deck.find(x => x.n === id).k;
 for (let i = 0; i < 300; i++) { const d = R.deal(D.deck, 12, {}); if (new Set(d).size !== 12 || d.filter(x => k(x) === 'f').length !== 6) is('even mix', d, 6); } is('no repeats in a full deal', new Set(R.deal(D.deck, 99, {})).size, D.deck.length);
 const seen = {}; R.deal(D.deck, 12, {}).forEach((x, i) => { seen[x] = 1000 + i; }); is('fresh cards first', R.deal(D.deck, 30, seen).some(x => seen[x]), false);
-is('practice cards kept apart', D.practice.some(p => D.deck.some(x => x.n === p.n)), false);
-is('lines never give a year, number or stock phrase', D.deck.concat(D.practice).filter(x => /\d|be it known|letters patent/i.test(x.q)).length, 0);
+is('every card says what it does', D.deck.filter(x => !x.d || x.d.length < 50 || x.d.length > 160).map(x => x.n), []);
+is('lines never give a year, number or stock phrase', D.deck.filter(x => /\d|be it known|letters patent/i.test(x.q + x.d)).length, 0);
 console.log(n - bad, 'of', n, 'passed'); process.exit(bad ? 1 : 0);

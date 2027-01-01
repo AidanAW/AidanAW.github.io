@@ -6,7 +6,9 @@
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;background:var(--paper)}
 body{margin:0;min-height:100svh;padding:10px;color:var(--ink);font:18px/1.4 "Old Standard TT","Times New Roman",serif;background:var(--paper)}
-#page{max-width:520px;min-height:calc(100svh - 20px);margin:0 auto;border:1.5px solid var(--ink);padding:0 14px 18px}
+#page{display:flex;flex-direction:column;max-width:520px;min-height:calc(100svh - 20px);margin:0 auto;border:1.5px solid var(--ink);padding:0 14px}
+main{flex:1;padding-bottom:22px}
+footer{border-top:1px solid var(--ink);text-align:center}#noteBtn{border:0;background:none;min-height:48px;padding:0 20px;font-size:17px;text-decoration:underline;text-underline-offset:3px}
 header{display:flex;align-items:center;gap:10px;min-height:46px;border-bottom:1px solid var(--ink);font-size:16px}
 header i{flex:none}#status{flex:1;min-width:0;text-align:right}
 /* During a game the header is for the score, so the name gives way on phones */
@@ -25,12 +27,13 @@ input:not([type=range]),textarea{width:100%;font:inherit;font-size:19px;color:in
 ol{margin:0;padding-left:24px}li{margin:5px 0}
 .btn{display:block;width:100%;min-height:54px;padding:8px 14px;border:1.5px solid var(--ink);border-radius:0;background:var(--ink);color:#f2f4ed;font-weight:700;font-size:20px;line-height:1.2}
 .btn.ghost{background:none;color:var(--ink)}.btn.red{background:none;color:var(--red);border:3px double var(--red)}.btn.redfill{background:var(--red);border-color:var(--red);color:#fff}
-.btn:disabled{background:none;border-color:var(--rule);color:var(--off)}.gap{margin-top:16px}dialog .btn+.btn{margin-top:8px}
+.btn:disabled{background:none;border-color:var(--rule);color:var(--off)}.gap{margin-top:16px}dialog>.btn+.btn{margin-top:8px}
 .roomcode{font-size:46px;line-height:1.1;font-weight:700;letter-spacing:.14em}
 .names{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px}.names li{border:1px solid var(--ink);padding:3px 10px;margin:0}.names .away{border-style:dashed;color:var(--soft)}
 /* The patent */
-.card{text-align:center;padding:22px 0 18px}.card h1{font-size:clamp(28px,8.4vw,38px);line-height:1.12;text-wrap:balance}
-blockquote{margin:16px 4px 0;font-size:clamp(20px,5.7vw,25px);line-height:1.32;font-style:italic;text-wrap:balance}.ask{margin-top:14px;font-size:16px;color:var(--soft)}
+.card{text-align:center;padding:18px 0 16px}.card h1{font-size:clamp(28px,8.4vw,38px);line-height:1.12;text-wrap:balance}
+.what{margin-top:14px;font-size:22px;line-height:1.35;text-wrap:pretty}.from{margin-top:14px;font-size:15px;color:var(--soft)}
+blockquote{margin:2px 4px 0;font-size:19px;line-height:1.35;font-style:italic;text-wrap:balance}.ask{margin-top:14px;font-size:18px;font-weight:700}
 .claim{border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);padding:10px 0;text-align:center;font-size:21px;line-height:1.3}
 .trail{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;justify-content:center;gap:2px 12px;font-size:15px;color:var(--soft)}.trail li{margin:0}
 .lab{font-size:17px;font-weight:400;margin:14px 0 5px}
